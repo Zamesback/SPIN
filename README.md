@@ -563,3 +563,46 @@ src/
 ```
 
 架构路线是**文档第 11 节的 B 路线**：整块板是一个被 `scale()` 的 div，证据块是绝对定位子元素。所以"网页快照能滑、PDF 能翻页"将来是浏览器原生行为，不需要自己实现。
+
+---
+
+## 版本管理（2026-12-06 起）
+
+仓库已初始化，第一次提交是 `30b472f 初始提交`（72 个文件，`.git` 4.2MB）。
+
+### 日常三条命令
+
+```bash
+git add -A
+git commit -m "改了什么的：一句话"
+git log --oneline | head
+```
+
+### 已经被忽略的（不该进仓库）
+
+| 路径 | 原因 |
+|---|---|
+| `node_modules/` `dist/` `.pnpm-store/` | 依赖与构建产物，可重装 |
+| `docs/shots/` | 86MB 开发截图，README 未引用 |
+| `*.spinwork` `*.spinboard` | 用户数据，不是代码 |
+| `.DS_Store` `*.log` | 系统垃圾 |
+
+### ⚠️ 这台机器上 `git` 的一个坑
+
+`/usr/bin/git` 在本项目里报过：
+
+```
+xcrun: error: unable to load libxcrun
+(libxcrun.dylib: fat file, but missing compatible architecture (have 'arm64,arm64e', need 'x86_64'))
+```
+
+原因：当前 shell 跑在 **x86_64（Rosetta）** 下，而 Command Line Tools 是纯 arm64。
+
+**在原生 arm64 终端里 `git` 是正常的**（你平时用的终端应该没问题）。
+如果哪次又报这个错，用完整路径：
+
+```bash
+/Library/Developer/CommandLineTools/usr/bin/git status
+```
+
+彻底修可以重装命令行工具：`xcode-select --install`。
