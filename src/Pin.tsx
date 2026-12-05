@@ -1,0 +1,845 @@
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as RPointerEvent,
+} from 'react'
+import type { Evidence, Pinned } from './types'
+import { KIND_COLOR } from './kindMeta'
+import { readerRect } from './data'
+import { hashOfRef } from './assets'
+import { useObjectUrl } from './useAsset'
+import { marked } from 'marked'
+import { markdownDocument } from './docView'
+import LiveFrame from './LiveFrame'
+import PdfView from './PdfView'
+import DocxView from './DocxView'
+import { useAnno } from './AnnoContext'
+import { useAnnotateDrag } from './useAnnotateDrag'
+import HighlightOverlay from './HighlightOverlay'
+import SummaryPane from './SummaryPane'
+import type { AiSummaryData } from './ai'
+
+function seedNum(s: string): number {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+/**
+ * 假文排：按「段落」排若干行条块，而不是均匀的条形码。
+ * 成本极低，但一眼就读成「一份有段落的文件」。
+ */
+function Paras({
+  seed,
+  groups,
+  minLines = 2,
+}: {
+  seed: string
+  groups: number
+  minLines?: number
+}) {
+  const base = seedNum(seed)
+  return (
+    <div className="paras">
+      {Array.from({ length: groups }, (_, g) => {
+        const lines = minLines + ((base >> (g * 2)) % 2)
+        return (
+          <div className="para" key={g}>
+            {Array.from({ length: lines }, (_, i) => (
+              <i
+                key={i}
+                style={{ width: `${56 + ((base >> (g * 3 + i)) % 44)}%` }}
+              />
+            ))}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ------------------------------- 各类型卡片 ------------------------------- */
+
+function WebCard({
+  e,
+  deep,
+  pinId,
+}: {
+  e: Evidence
+  deep?: boolean
+  pinId: string
+  onReadLink?: (id: string) => void
+  readingId?: string | null
+  onSetView?: (id: string, mode: 'reader' | 'raw') => void
+}) {
+  void pinId
+  const summary =
+    e.aiSummary?.summary?.trim() ||
+    e.aiCard?.trim() ||
+    e.extracted?.quote?.trim() ||
+    ''
+  const points = e.aiSummary?.points ?? []
+
+  /* 网页就一张"摘要卡"：标题 + 一页摘要 + 原网址。
+     核心内容靠文件（PDF/Word/Markdown），网页只做线索。 */
+  return (
+    <div className={'sheet sheet--web sheet--link' + (deep ? ' is-focus' : '')}>
+      <div className="chrome">
+        <span className="cdot" />
+        <span className="cdot" />
+        <span className="cdot" />
+        <span className="curl">{e.source.domain}</span>
+      </div>
+      <div className="link-body">
+        <div className="link-glyph">🔗</div>
+        <div className="link-url">{e.source.url}</div>
+        {summary ? (
+          <p className="link-summary">{summary}</p>
+        ) : (
+          <p className="link-tip">
+            还没有摘要。点「AI 概述」给它写一句，
+            <br />
+            或者直接去原文看。
+          </p>
+        )}
+        {points.length > 0 && (
+          <ul className="link-points">
+            {points.slice(0, 4).map((p, i) => (
+              <li key={i}>{p}</li>
+            ))}
+          </ul>
+        )}
+        <div className="link-acts">
+          {e.source.url && (
+            <a
+              className="link-open"
+              href={e.source.url}
+              target="_blank"
+              rel="noreferrer"
+              onPointerDown={(ev) => ev.stopPropagation()}
+            >
+              在浏览器里打开
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PdfCard({ e, deep, pinId }: { e: Evidence; deep?: boolean; pinId: string }) {
+  const pages = e.extracted?.pages ?? 1
+  if (hashOfRef(e.asset.ref)) {
+    return (
+      <div className={'sheet sheet--pdf sheet--live' + (deep ? ' is-focus' : '')}>
+        <div className="pdf-band" />
+        <PdfView assetRef={e.asset.ref} deep={deep} pinId={pinId} />
+        <div className="sheet-foot">
+          <span>{e.source.publishedAt}</span>
+          <span className="fid">
+            PDF · {Math.round((e.file?.size ?? e.asset.bytes) / 1024)} KB
+          </span>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className={'sheet sheet--pdf' + (deep ? ' is-focus' : '')}>
+      <div className="pdf-band" />
+      <div className="pdf-body">
+        <div className="pdf-kicker">{e.source.origin ?? 'PDF'}</div>
+        <h3 className="dtitle">{e.source.title}</h3>
+        <CardAiLine e={e} deep={deep} />
+        <Paras seed={e.id} groups={deep ? 6 : 3} />
+        <div className="pdf-anchor">
+          <Paras seed={e.id + 'a'} groups={deep ? 3 : 2} minLines={1} />
+        </div>
+        <CardAiLine e={e} deep={deep} />
+        <Paras seed={e.id + 'b'} groups={deep ? 8 : 3} minLines={3} />
+      </div>
+      <div className="sheet-foot">
+        {deep ? (
+          <span className="page-nav">
+            <b>‹</b> p.1 / {pages} <b>›</b>
+          </span>
+        ) : (
+          <span>p.1 / {pages}</span>
+        )}
+        <span className="fid">PDF</span>
+      </div>
+      {deep && <div className="scroll-tip">⇕ 可在页内滚动 / 翻页</div>}
+    </div>
+  )
+}
+
+function DocCard({
+  e,
+  deep,
+  pinId,
+}: {
+  e: Evidence
+  deep?: boolean
+  pinId: string
+}) {
+  const isMail = e.kind === 'office'
+  const local = hashOfRef(e.asset.ref)
+
+  /* markdown：有正文就渲染。**不要**要求 local ——
+     Obsidian 导入的笔记没有文件引用（正文直接存在数据里），
+     以前这条判断把它们挡在门外，卡片就是空的。 */
+  if (e.kind === 'markdown' && (e.extracted?.text ?? '').trim()) {
+    return <MarkdownCard e={e} deep={deep} pinId={pinId} />
+  }
+  /* 真的 docx / pptx —— 封面式排版，不要一上来就糊一屏密密麻麻的字 */
+  if (local && e.kind === 'office') {
+    const text = (e.extracted?.text ?? '').trim()
+    const label = e.file?.label ?? 'DOCX'
+    const pages = (text.match(/【第 \d+ 页】/g) ?? []).length
+    const kb = Math.max(1, Math.round((e.file?.size ?? e.asset.bytes) / 1024))
+    const blurb =
+      e.aiCard?.trim() ||
+      e.extracted?.quote?.trim() ||
+      (text ? text.replace(/【第 \d+ 页】/g, '').trim().slice(0, 90) : '')
+    return (
+      <div className={'sheet sheet--md sheet--live' + (deep ? ' is-focus' : '')}>
+        <div className={'fc' + (deep ? ' is-deep' : '')}>
+          <div className="fc-kind">{label}</div>
+          <h3 className="fc-title">{e.source.title}</h3>
+          {blurb && <p className="fc-blurb">{blurb}</p>}
+          <div className="fc-meta">
+            <span>{e.source.publishedAt}</span>
+            <span>·</span>
+            <span>{kb} KB</span>
+            {pages > 0 && (
+              <>
+                <span>·</span>
+                <span>{pages} 页</span>
+              </>
+            )}
+            {text && (
+              <>
+                <span>·</span>
+                <span>{text.length.toLocaleString()} 字</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* 小卡片只给封面；打开后才在下面接着排正文 */}
+        {deep &&
+          (text ? (
+            <div className="doc-body doc-body--live fc-body">
+              <pre className="office-text">{text}</pre>
+            </div>
+          ) : (
+            <div className="doc-body doc-body--live fc-body">
+              <DocxView e={e} pinId={pinId} />
+            </div>
+          ))}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={
+        'sheet ' +
+        (isMail ? 'sheet--mail' : 'sheet--md') +
+        (deep ? ' is-focus' : '')
+      }
+    >
+      <div className="doc-body">
+        <div className="doc-kicker">{isMail ? 'MSG · 邮件导出' : 'MD · 笔记'}</div>
+        <h3 className="dtitle">{e.source.title}</h3>
+        {isMail ? (
+          <div className="mail-head">
+            <div>
+              <b>发件人</b> 财务部 王某
+            </div>
+            <div>
+              <b>主题</b> 关于苏州采购合同的价格口径
+            </div>
+          </div>
+        ) : null}
+        {e.extracted?.quote && (
+          <blockquote className="q">{e.extracted.quote}</blockquote>
+        )}
+        <Paras seed={e.id} groups={isMail ? (deep ? 10 : 4) : deep ? 12 : 5} minLines={3} />
+      </div>
+      <div className="sheet-foot">
+        <span>{e.source.publishedAt}</span>
+        <span className="fid">{isMail ? 'DOCX' : 'MD'}</span>
+      </div>
+      {deep && <div className="scroll-tip">⇕ 可在框内滚动</div>}
+    </div>
+  )
+}
+
+function MarkdownCard({
+  e,
+  deep,
+  pinId,
+}: {
+  e: Evidence
+  deep?: boolean
+  pinId: string
+}) {
+  const [zoom, setZoom] = useState(1)
+  /* 没有本地文件引用（Obsidian 导入 / 纯文本证据）：直接排 HTML。
+     LiveFrame 是给"有文件"的场合用的，喂它空引用只会得到一张白纸。 */
+  const inline = !hashOfRef(e.asset.ref)
+  const html = useMemo(
+    () =>
+      inline
+        ? (marked.parse(
+            (e.extracted?.text ?? '').replace(/^---\n[\s\S]*?\n---\n?/, ''),
+            { async: false },
+          ) as string)
+        : '',
+    [inline, e.extracted?.text],
+  )
+  const doc = useMemo(
+    () =>
+      markdownDocument(
+        e.extracted?.text ?? '',
+        e.source.title,
+        e.source.origin === 'Obsidian' ? 'OBSIDIAN' : 'MARKDOWN · 本地文件',
+      ),
+    [e.extracted?.text, e.source.title],
+  )
+  return (
+    <div className={'sheet sheet--md sheet--live' + (deep ? ' is-focus' : '')}>
+      {inline ? (
+        <div className="doc-body doc-body--live">
+          <div
+            className="read-md md-inline"
+            style={{ fontSize: 12.5 * zoom }}
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        </div>
+      ) : (
+        <LiveFrame
+          doc={doc}
+          title={e.source.title}
+          pinId={pinId}
+          zoom={zoom}
+          trusted
+        />
+      )}
+      <div className="sheet-foot">
+        <span>{e.source.publishedAt}</span>
+        <span className="fid">
+          {e.source.origin === 'Obsidian' ? 'OBSIDIAN' : 'MD'} ·{' '}
+          {Math.max(
+            1,
+            Math.round(
+              (e.file?.size ?? e.asset.bytes ?? (e.extracted?.text ?? '').length) /
+                1024,
+            ),
+          )}{' '}
+          KB
+        </span>
+        {deep && (
+          <span className="doc-zoom">
+            <button
+              onPointerDown={(ev) => ev.stopPropagation()}
+              onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))}
+            >
+              −
+            </button>
+            <b>{Math.round(zoom * 100)}%</b>
+            <button
+              onPointerDown={(ev) => ev.stopPropagation()}
+              onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.1).toFixed(2)))}
+            >
+              ＋
+            </button>
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ImageCard({ e, pinId }: { e: Evidence; pinId: string }) {
+  const v = seedNum(e.id) % 3
+  const local = hashOfRef(e.asset.ref)
+  const url = useObjectUrl(local ? e.asset.ref : undefined)
+  const anno = useAnno()
+  const photoRef = useRef<HTMLDivElement | null>(null)
+  const mine = anno ? anno.list.filter((a) => a.pinId === pinId && a.page === 0) : []
+
+  useAnnotateDrag(photoRef, !!anno?.enabled, (rects) => {
+    if (anno) anno.add(pinId, { page: 0, rects, color: anno.color })
+  })
+
+  if (url) {
+    return (
+      <div className="sheet sheet--image sheet--live">
+        <div className="photo" ref={photoRef}>
+          <img className="photo-real" src={url} alt={e.source.title} />
+          <HighlightOverlay list={mine} onPick={anno?.remove} />
+        </div>
+        <div className="photo-cap">
+          <span className="cap-t">{e.source.title}</span>
+          <span className="fid">{e.source.publishedAt}</span>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="sheet sheet--image">
+      <div className={'photo scene-' + v}>
+        <div className="photo-grid" />
+        <div className="photo-tag">EVIDENCE</div>
+      </div>
+      <div className="photo-cap">
+        <span className="cap-t">{e.source.title}</span>
+        <span className="fid">{e.source.publishedAt}</span>
+      </div>
+    </div>
+  )
+}
+
+/** 自己新建的贴纸：可以打字 */
+/**
+ * 卡片正面那句 AI 摘要。
+ * 没有就不渲染（AI 关掉时整卡片回到原来的样子）。
+ * 有摘要把下面的假段落压到很短，让摘要占住第一眼。
+ */
+function CardAiLine({ e, deep }: { e: Evidence; deep?: boolean }) {
+  if (!e.aiCard) return null
+  return (
+    <p className={'card-ai' + (deep ? ' is-deep' : '')}>
+      <span className="card-ai-tag">AI</span>
+      {e.aiCard}
+    </p>
+  )
+}
+
+function StickyCard({
+  e,
+  deep,
+  onEdit,
+}: {
+  e: Evidence
+  deep?: boolean
+  onEdit?: (id: string, text: string) => void
+}) {
+  const [draft, setDraft] = useState(e.extracted?.text ?? '')
+  useEffect(() => setDraft(e.extracted?.text ?? ''), [e.extracted?.text])
+  const commit = () => {
+    if (draft !== (e.extracted?.text ?? '')) onEdit?.(e.id, draft)
+  }
+  return (
+    <div className={'sheet sheet--note sheet--sticky' + (deep ? ' is-focus' : '')}>
+      <textarea
+        className="sticky-input"
+        value={draft}
+        placeholder="写点什么…"
+        spellCheck={false}
+        onChange={(ev) => setDraft(ev.target.value)}
+        onBlur={commit}
+        /* 注意：这里**不能** stopPropagation ——
+           否则按在贴纸上时卡片收不到 pointerdown，永远拖不动。
+           拖动有 3px 死区，单击仍然只是聚焦输入。 */
+        onKeyDown={(ev) => {
+          ev.stopPropagation()
+          if (ev.key === 'Escape') {
+            ;(ev.target as HTMLTextAreaElement).blur()
+          }
+        }}
+      />
+      <div className="note-meta">{e.source.publishedAt}</div>
+    </div>
+  )
+}
+
+function NoteCard({ e }: { e: Evidence }) {
+  return (
+    <div className="sheet sheet--note">
+      <div className="note-text">{e.extracted?.quote ?? e.source.title}</div>
+      <div className="note-meta">{e.source.publishedAt}</div>
+    </div>
+  )
+}
+
+function Sheet({
+  e,
+  deep,
+  pinId,
+  onEditNote,
+  onReadLink,
+  readingId,
+  onSetView,
+}: {
+  e: Evidence
+  deep?: boolean
+  pinId: string
+  onEditNote?: (id: string, text: string) => void
+  onReadLink?: (evidenceId: string) => void
+  readingId?: string | null
+  /** 切换 阅读 / 原样 */
+  onSetView?: (evidenceId: string, mode: 'reader' | 'raw') => void
+}) {
+  switch (e.kind) {
+    case 'web':
+      return (
+        <WebCard
+          e={e}
+          deep={deep}
+          pinId={pinId}
+          onReadLink={onReadLink}
+          readingId={readingId}
+          onSetView={onSetView}
+        />
+      )
+    case 'pdf':
+      return <PdfCard e={e} deep={deep} pinId={pinId} />
+    case 'markdown':
+    case 'office':
+      return <DocCard e={e} deep={deep} pinId={pinId} />
+    case 'image':
+      return <ImageCard e={e} pinId={pinId} />
+    case 'note':
+      return e.extracted?.text !== undefined ? (
+        <StickyCard e={e} deep={deep} onEdit={onEditNote} />
+      ) : (
+        <NoteCard e={e} />
+      )
+  }
+}
+
+/* --------------------------------- 图钉 --------------------------------- */
+
+export type PinMode = 'move' | 'wire'
+
+type PinProps = {
+  pin: Pinned
+  evidence: Evidence
+  focused?: boolean
+  subdued?: boolean
+  dragging?: boolean
+  interactive?: boolean
+  onDbl?: (pinId: string) => void
+  onDown?: (e: RPointerEvent<HTMLDivElement>, pinId: string, mode: PinMode) => void
+  onMove?: (e: RPointerEvent<HTMLDivElement>, pinId: string, mode: PinMode) => void
+  onUp?: (e: RPointerEvent<HTMLDivElement>, pinId: string, mode: PinMode) => void
+  /** 非 undefined = 显示 AI 摘要而不是原文 */
+  summary?: AiSummaryData | null
+  summaryBusy?: boolean
+  summaryError?: string | null
+  onRunSummary?: () => void
+  /** 就当前这张纸追问 */
+  onAskEvidence?: (
+    q: string,
+    history: { q: string; a: string }[],
+  ) => Promise<string>
+  onEditNote?: (id: string, text: string) => void
+  /** 站内读取网页正文（走 dev server 代抓，绕开 CORS） */
+  onReadLink?: (evidenceId: string) => void
+  readingId?: string | null
+  /** 切换 阅读 / 原样 */
+  onSetView?: (evidenceId: string, mode: 'reader' | 'raw') => void
+  /** 打开态的窗口标题栏（macOS 交通灯 + 标题 + 右侧动作） */
+  /** 卡片是否已放大到应用边界 */
+  maxed?: boolean
+  /** 改摆放：旋转 / 缩放 */
+  onPlacement?: (
+    pinId: string,
+    patch: { rotation?: number; scale?: number; w?: number; h?: number },
+  ) => void
+  winbar?: {
+    maxed: boolean
+    onMax: () => void
+    showTabs: boolean
+    tab: 'summary' | 'doc'
+    onTab: (t: 'summary' | 'doc') => void
+    onClose: () => void
+    onRemove: () => void
+    title: string
+  }
+}
+
+const Pin = memo(function Pin({
+  pin,
+  evidence,
+  focused,
+  subdued,
+  dragging,
+  interactive = true,
+  onDbl,
+  onDown,
+  onMove,
+  onUp,
+  summary,
+  summaryBusy,
+  summaryError,
+  onRunSummary,
+  onAskEvidence,
+  onEditNote,
+  winbar,
+  maxed,
+  onPlacement,
+  onReadLink,
+  readingId,
+  onSetView,
+}: PinProps) {
+  const { x, y, w, h, rotation, z } = pin.placement
+  /* 打开 = 这张纸在原地长大成一个窗口，而不是把镜头推近一张小纸 */
+  const box = focused ? readerRect(pin, evidence, maxed) : { x, y, w, h }
+  const mode = (e: RPointerEvent<HTMLDivElement>): PinMode =>
+    (e.target as HTMLElement).closest('[data-wire]') ? 'wire' : 'move'
+
+  return (
+    <div
+      data-pin
+      data-pin-id={pin.id}
+      className={
+        'pin' +
+        (focused ? ' is-focus' : '') +
+        (subdued ? ' is-subdued' : '') +
+        (dragging ? ' is-dragging' : '')
+      }
+      style={{
+        left: box.x,
+        top: box.y,
+        width: box.w,
+        height: box.h,
+        zIndex: focused ? 700 : 20 + z,
+        transform: `rotate(${focused ? 0 : rotation}deg)`,
+      }}
+      onDoubleClick={() => onDbl?.(pin.id)}
+      data-rotatable
+      onPointerDown={
+        interactive && onDown ? (e) => onDown(e, pin.id, mode(e)) : undefined
+      }
+      onPointerMove={
+        interactive && onMove ? (e) => onMove(e, pin.id, mode(e)) : undefined
+      }
+      onPointerUp={
+        interactive && onUp ? (e) => onUp(e, pin.id, mode(e)) : undefined
+      }
+      onPointerCancel={
+        interactive && onUp ? (e) => onUp(e, pin.id, mode(e)) : undefined
+      }
+    >
+      <div
+        className="pin-tack"
+        style={{ '--tack': KIND_COLOR[evidence.kind] } as CSSProperties}
+      >
+        <span />
+      </div>
+      {/* 拖拽手柄：右下拉大小（比例），右上拖着转（无极） */}
+      {!focused && onPlacement && (
+        <>
+          <span
+            className="pin-grip"
+            title="拖动改大小"
+            onPointerDown={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              const w0 = pin.placement.w
+              const h0 = pin.placement.h
+              const sx = e.clientX
+              const sy = e.clientY
+              const move = (ev: PointerEvent) => {
+                /* 横向和纵向各算一个比例，取平均 —— 拖动时不会突然变形 */
+                const kx = (w0 + (ev.clientX - sx)) / w0
+                const ky = (h0 + (ev.clientY - sy)) / h0
+                const k = Math.max(0.18, Math.min(3, (kx + ky) / 2))
+                onPlacement(pin.id, { w: w0 * k, h: h0 * k })
+              }
+              const up = () => {
+                window.removeEventListener('pointermove', move)
+                window.removeEventListener('pointerup', up)
+              }
+              window.addEventListener('pointermove', move)
+              window.addEventListener('pointerup', up)
+            }}
+          />
+          <span
+            className="pin-rotgrip"
+            title="拖动旋转（不限角度，双击归零）"
+            onPointerDown={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              const box = (e.currentTarget as HTMLElement).closest(
+                '.pin',
+              ) as HTMLElement | null
+              if (!box) return
+              const r = box.getBoundingClientRect()
+              const cx = r.left + r.width / 2
+              const cy = r.top + r.height / 2
+              const start = Math.atan2(e.clientY - cy, e.clientX - cx)
+              const base = pin.placement.rotation
+              const move = (ev: PointerEvent) => {
+                const a = Math.atan2(ev.clientY - cy, ev.clientX - cx)
+                onPlacement(pin.id, {
+                  rotation: base + ((a - start) * 180) / Math.PI,
+                })
+              }
+              const up = () => {
+                window.removeEventListener('pointermove', move)
+                window.removeEventListener('pointerup', up)
+              }
+              window.addEventListener('pointermove', move)
+              window.addEventListener('pointerup', up)
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation()
+              onPlacement(pin.id, { rotation: 0 })
+            }}
+          />
+        </>
+      )}
+      {/* 摆放编辑：悬停出现，不打开卡片也能调 */}
+      {!focused && onPlacement && (
+        <div className="pin-tools" onPointerDown={(e) => e.stopPropagation()}>
+          <button
+            title="逆时针旋转 15°"
+            onClick={() =>
+              onPlacement(pin.id, { rotation: pin.placement.rotation - 15 })
+            }
+          >
+            ⟲
+          </button>
+          <button
+            title="左右拖动 = 自由旋转（单击 = +15°，双击 = 归零）"
+            onPointerDown={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              const base = pin.placement.rotation
+              const sx = e.clientX
+              let moved = false
+              const move = (ev: PointerEvent) => {
+                const dx = ev.clientX - sx
+                if (Math.abs(dx) > 3) moved = true
+                onPlacement(pin.id, { rotation: Math.round(base - dx * 0.6) })
+              }
+              const up = () => {
+                window.removeEventListener('pointermove', move)
+                window.removeEventListener('pointerup', up)
+                /* 没拖动就是单击：保持原来的 +15° */
+                if (!moved) {
+                  onPlacement(pin.id, { rotation: base + 15 })
+                }
+              }
+              window.addEventListener('pointermove', move)
+              window.addEventListener('pointerup', up)
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation()
+              onPlacement(pin.id, { rotation: 0 })
+            }}
+          >
+            ⟳
+          </button>
+          <button
+            title="放大"
+            onClick={() => onPlacement(pin.id, { scale: 1.12 })}
+          >
+            ＋
+          </button>
+          <button
+            title="缩小"
+            onClick={() => onPlacement(pin.id, { scale: 0.89 })}
+          >
+            －
+          </button>
+        </div>
+      )}
+      {focused && winbar && (
+        <div className="winbar">
+          <div className="wb-dots">
+            {/* 热区做成 26×26，视觉上仍是 12px 的圆点 —— 不然要瞄准半天 */}
+            <button
+              className="wb-slot"
+              onClick={winbar.onClose}
+              title="退出（Esc）"
+            >
+              <i className="wb-dot wb-close" />
+            </button>
+            <span className="wb-slot" title="滚轮缩小">
+              <i className="wb-dot wb-min" />
+            </span>
+            <button
+              className="wb-slot"
+              title={
+                winbar.maxed ? '收回常规窗口大小' : '撑满整个应用'
+              }
+              onClick={winbar.onMax}
+            >
+              <i className={'wb-dot wb-max' + (winbar.maxed ? ' is-on' : '')} />
+            </button>
+          </div>
+          <span className="wb-title">{winbar.title}</span>
+          <div className="wb-right">
+            {winbar.showTabs && (
+              <div className="wb-tabs">
+                <button
+                  className={'wb-tab' + (winbar.tab === 'summary' ? ' on' : '')}
+                  onClick={() => winbar.onTab('summary')}
+                >
+                  摘要
+                </button>
+                <button
+                  className={'wb-tab' + (winbar.tab === 'doc' ? ' on' : '')}
+                  onClick={() => winbar.onTab('doc')}
+                >
+                  原文
+                </button>
+              </div>
+            )}
+            <button
+              className="wb-remove"
+              onClick={winbar.onRemove}
+              title="从板上取下来"
+            >
+              取下
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="pin-body">
+        {summary !== undefined ? (
+          <SummaryPane
+            data={summary}
+            busy={!!summaryBusy}
+            error={summaryError ?? null}
+            noText={!!evidence.aiNoText && !summary}
+            onRun={() => onRunSummary?.()}
+            onAsk={onAskEvidence}
+            title={evidence.source.title}
+            model={summary?.model}
+          />
+        ) : (
+          <Sheet
+            e={evidence}
+            deep={focused}
+            pinId={pin.id}
+            onEditNote={onEditNote}
+            onReadLink={onReadLink}
+            readingId={readingId}
+            onSetView={onSetView}
+          />
+        )}
+      </div>
+      <div className="pin-shadow" />
+      {interactive && (
+        <span className="wire-port" data-wire={pin.id} title="拖出来连线" />
+      )}
+    </div>
+  )
+})
+
+export default Pin
+

@@ -1,0 +1,27 @@
+# 依赖与构建产物
+node_modules/
+dist/
+.pnpm-store/
+*.local
+
+# 系统
+.DS_Store
+
+# 临时/缓存
+tmp/
+.cache/
+.test-data/
+.app-stage/
+release/
+coverage/
+
+# 用户数据（每个工作区的备份不该进仓库）
+*.spinwork
+*.spinboard
+
+# 调试产物
+/screenshots/
+*.log
+
+# 开发过程截图（86MB，README 未引用，需要时用 scripts 重新生成）
+docs/shots/
