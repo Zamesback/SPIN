@@ -138,6 +138,13 @@ function WebCard({
         <div className="link-url">{e.source.url}</div>
         {summary ? (
           <p className="link-summary">{summary}</p>
+        ) : !e.source.url ? (
+          /* 既没有网址、也没抓到内容：数据本身是空的，重导一次就好 */
+          <p className="link-tip">
+            这一条**没有存到内容**（导入时可能还不支持这种格式）。
+            <br />
+            把这个文件重新拖进来一次即可。
+          </p>
         ) : (
           <p className="link-tip">
             还没有摘要。点「AI 概述」给它写一句，
