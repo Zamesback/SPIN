@@ -114,6 +114,7 @@ type Props = {
   onCreateSticky: (x: number, y: number) => string
   onUpdateNoteText: (id: string, text: string) => void
   onUpdateDocText: (id: string, text: string) => void
+  onUpdateDocHtml: (id: string, html: string) => void
   onSetBoardSummary: (lines: string[]) => void
   boardAiBusy: boolean
   boardAiErr: string | null
@@ -209,6 +210,7 @@ export default function BoardView({
   onCreateSticky,
   onUpdateNoteText,
   onUpdateDocText,
+  onUpdateDocHtml,
   onSetBoardSummary,
   boardAiBusy,
   boardAiErr,
@@ -1277,6 +1279,7 @@ export default function BoardView({
               onPlacement={onUpdatePlacement}
               onEditNote={onUpdateNoteText}
               onSaveDoc={onUpdateDocText}
+              onSaveDocHtml={onUpdateDocHtml}
               winbar={
                 focusPin === p.id && !playing
                   ? {

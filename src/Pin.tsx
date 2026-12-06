@@ -239,11 +239,13 @@ function DocCard({
   deep,
   pinId,
   onSaveDoc,
+  onSaveDocHtml,
 }: {
   e: Evidence
   deep?: boolean
   pinId: string
   onSaveDoc?: (id: string, text: string) => void
+  onSaveDocHtml?: (id: string, html: string) => void
 }) {
   const isMail = e.kind === 'office'
   const local = hashOfRef(e.asset.ref)
@@ -304,7 +306,7 @@ function DocCard({
                 <pre className="office-text">{text}</pre>
               </div>
             ) : (
-              <DocxView e={e} deep={deep} />
+              <DocxView e={e} deep={deep} onSaveHtml={onSaveDocHtml} />
             )}
           </div>
         )}
@@ -608,6 +610,7 @@ function Sheet({
   pinId,
   onEditNote,
   onSaveDoc,
+  onSaveDocHtml,
   onReadLink,
   readingId,
   onSetView,
@@ -617,6 +620,7 @@ function Sheet({
   pinId: string
   onEditNote?: (id: string, text: string) => void
   onSaveDoc?: (id: string, text: string) => void
+  onSaveDocHtml?: (id: string, html: string) => void
   onReadLink?: (evidenceId: string) => void
   readingId?: string | null
   /** 切换 阅读 / 原样 */
@@ -639,7 +643,13 @@ function Sheet({
     case 'markdown':
     case 'office':
       return (
-        <DocCard e={e} deep={deep} pinId={pinId} onSaveDoc={onSaveDoc} />
+        <DocCard
+          e={e}
+          deep={deep}
+          pinId={pinId}
+          onSaveDoc={onSaveDoc}
+          onSaveDocHtml={onSaveDocHtml}
+        />
       )
     case 'image':
       return <ImageCard e={e} pinId={pinId} />
@@ -680,6 +690,8 @@ type PinProps = {
   onEditNote?: (id: string, text: string) => void
   /** 文档保存（markdown 编辑后写回） */
   onSaveDoc?: (id: string, text: string) => void
+  /** Word 编辑保存（HTML 写回） */
+  onSaveDocHtml?: (id: string, html: string) => void
   /** 站内读取网页正文（走 dev server 代抓，绕开 CORS） */
   onReadLink?: (evidenceId: string) => void
   readingId?: string | null
@@ -723,6 +735,7 @@ const Pin = memo(function Pin({
   onAskEvidence,
   onEditNote,
   onSaveDoc,
+  onSaveDocHtml,
   winbar,
   maxed,
   onPlacement,
@@ -965,6 +978,7 @@ const Pin = memo(function Pin({
             pinId={pin.id}
             onEditNote={onEditNote}
             onSaveDoc={onSaveDoc}
+            onSaveDocHtml={onSaveDocHtml}
             onReadLink={onReadLink}
             readingId={readingId}
             onSetView={onSetView}

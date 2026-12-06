@@ -566,6 +566,33 @@ src/
 
 ---
 
+## 2026-12-06（第四场）Word 轻编辑 · 第二期
+
+**思路**：不在浏览器里造 Word，而是 `docx → 可编辑 HTML → docx`。
+
+- 打开 `.docx` 卡片 → 右上角「**编辑文字**」
+- `mammoth` 把 docx 转成语义 HTML（标题/列表/表格/图片），塞进 `contenteditable`
+- 工具栏：加粗 / 斜体 / 下划线 / H2 / H3 / 正文 / 列表 / **导出 .docx**
+- 「保存」把 HTML 存进 `captured.html`，之后卡片直接渲染这份（不再走 docx-preview）
+- 「导出 .docx」用 `docx` 库按语义标签重建文档 → 浏览器下载
+
+实测往返：
+```
+原文  → 编辑 → 导出 .docx
+导出文件（python-docx 读回）：
+  [Heading 1] AIDC 备电 · 测试文档
+  [Normal]    【导出版】这段是改过的。
+  [List Paragraph] 要点一 / 要点二
+  表格：口径|GWh / 4h|122     ✅
+```
+
+**保真度**：标题、正文、列表、粗斜体、表格、图片（data URL）能往返；
+页眉页脚、页码、分栏、文本框、艺术字、批注、修订会丢。
+
+**踩坑**：`DocxView` 里把 `useState` 放在早期 `return` 之后 →
+切换编辑态报 *"Rendered fewer hooks than expected"*。
+规矩：**所有 hook 必须在任何 return 之前**。
+
 ## 2026-12-06（第三场）Markdown 轻编辑 · 第一期
 
 **目标**：不做 Word 编辑器，而是给文档加一层"轻量可编辑"能力。

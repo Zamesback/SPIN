@@ -7409,3 +7409,87 @@ html.is-app .topbar .topright {
     display: none;
   }
 }
+
+/* Word 轻编辑 */
+.docx-edit {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.docx-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 28px 40px 60px;
+  background: #fff;
+  color: #1f1b15;
+  font-family: 'Songti SC', 'Noto Serif SC', serif;
+  font-size: 13.5px;
+  line-height: 1.95;
+  outline: none;
+}
+
+.docx-canvas h1 {
+  font-size: 1.7em;
+  margin: 0.6em 0 0.4em;
+}
+
+.docx-canvas h2 {
+  font-size: 1.35em;
+  margin: 0.8em 0 0.35em;
+}
+
+.docx-canvas h3 {
+  font-size: 1.15em;
+  margin: 0.7em 0 0.3em;
+}
+
+.docx-canvas p {
+  margin: 0 0 0.7em;
+}
+
+.docx-canvas ul,
+.docx-canvas ol {
+  padding-left: 1.6em;
+  margin: 0 0 0.7em;
+}
+
+.docx-canvas table {
+  border-collapse: collapse;
+  margin: 0.6em 0;
+}
+
+.docx-canvas td,
+.docx-canvas th {
+  border: 1px solid #d8d2c4;
+  padding: 6px 10px;
+  min-width: 60px;
+}
+
+.docx-canvas img {
+  max-width: 100%;
+  height: auto;
+}
+
+.mde-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(0, 0, 0, 0.14);
+  margin: 0 2px;
+}
+
+.docx-host {
+  position: relative;
+}
+
+.docx-editbtn {
+  position: sticky;
+  top: 6px;
+  margin-left: auto;
+  display: block;
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(4px);
+}

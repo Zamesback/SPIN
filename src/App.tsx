@@ -820,6 +820,29 @@ export default function App() {
     [commit],
   )
 
+  /** Word 编辑保存：HTML 存进 captured.html，同时更新字数 */
+  const updateDocHtml = useCallback((evidenceId: string, html: string) => {
+    setLibrary((lib) =>
+      lib.map((e) =>
+        e.id === evidenceId
+          ? {
+              ...e,
+              captured: { ...(e.captured ?? {}), html },
+              extracted: {
+                ...(e.extracted ?? {}),
+                text: html
+                  .replace(/<[^>]+>/g, ' ')
+                  .replace(/\s+/g, ' ')
+                  .trim()
+                  .slice(0, 200_000),
+              },
+            }
+          : e,
+      ),
+    )
+    setToast('已保存（导出 .docx 才会写回文件）')
+  }, [])
+
   /** 文档（markdown）保存：只改正文，标题取一级标题（没有就保留原样） */
   const updateDocText = useCallback((evidenceId: string, text: string) => {
     setLibrary((lib) =>
@@ -2440,6 +2463,7 @@ export default function App() {
             onCreateSticky={createSticky}
             onUpdateNoteText={updateNoteText}
             onUpdateDocText={updateDocText}
+            onUpdateDocHtml={updateDocHtml}
             onSetBoardSummary={setBoardSummary}
             boardAiBusy={boardAiBusy}
             boardAiErr={boardAiErr}
