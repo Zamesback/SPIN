@@ -7332,3 +7332,80 @@ html.is-app .topbar .topright {
   color: rgba(236, 231, 219, 0.5);
   font-weight: 400;
 }
+
+/* ===== Markdown 编辑：左源码 / 右预览 ===== */
+.sheet--md.is-focus:has(.mde-bar) {
+  display: flex;
+  flex-direction: column;
+}
+
+.mde-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.mde-bar button {
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: #fff;
+  color: #3a352c;
+  font-size: 11px;
+  padding: 3px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mde-bar button:hover {
+  border-color: rgba(240, 180, 40, 0.6);
+}
+
+.mde-save {
+  background: #e8b45a !important;
+  border-color: #d9a34a !important;
+  color: #3a2c12 !important;
+  font-weight: 600;
+}
+
+.mde-meta {
+  margin-left: auto;
+  font-size: 10px;
+  color: rgba(60, 52, 40, 0.45);
+}
+
+.mde-panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.mde-src {
+  border: 0;
+  border-right: 1px solid rgba(0, 0, 0, 0.1);
+  padding: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: #2f2a22;
+  background: #fbf8f2;
+  resize: none;
+  outline: none;
+}
+
+.mde-preview {
+  overflow-y: auto;
+  padding: 16px 18px;
+  background: #fff;
+}
+
+@media (max-width: 720px) {
+  .mde-panes {
+    grid-template-columns: 1fr;
+  }
+  .mde-preview {
+    display: none;
+  }
+}

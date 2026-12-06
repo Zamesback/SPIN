@@ -820,6 +820,27 @@ export default function App() {
     [commit],
   )
 
+  /** 文档（markdown）保存：只改正文，标题取一级标题（没有就保留原样） */
+  const updateDocText = useCallback((evidenceId: string, text: string) => {
+    setLibrary((lib) =>
+      lib.map((e) => {
+        if (e.id !== evidenceId) return e
+        const h1 = /^#\s+(.+)$/m.exec(text)?.[1]?.trim()
+        return {
+          ...e,
+          extracted: { ...(e.extracted ?? {}), text },
+          asset: { ...e.asset, bytes: text.length },
+          source: {
+            ...e.source,
+            ...(h1 ? { title: h1 } : {}),
+            editedAt: new Date().toISOString(),
+          },
+        }
+      }),
+    )
+    setToast('已保存')
+  }, [])
+
   const updateNoteText = useCallback((evidenceId: string, text: string) => {
     setLibrary((lib) =>
       lib.map((e) =>
@@ -2418,6 +2439,7 @@ export default function App() {
             readingId={readingId}
             onCreateSticky={createSticky}
             onUpdateNoteText={updateNoteText}
+            onUpdateDocText={updateDocText}
             onSetBoardSummary={setBoardSummary}
             boardAiBusy={boardAiBusy}
             boardAiErr={boardAiErr}

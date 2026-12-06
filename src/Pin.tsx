@@ -13,7 +13,7 @@ import { readerRect } from './data'
 import { hashOfRef } from './assets'
 import { useAssetText, useObjectUrl } from './useAsset'
 import { marked } from 'marked'
-import { markdownDocument } from './docView'
+import { markdownDocument, sanitizeHtml } from './docView'
 import LiveFrame from './LiveFrame'
 import PdfView from './PdfView'
 import DocxView from './DocxView'
@@ -238,10 +238,12 @@ function DocCard({
   e,
   deep,
   pinId,
+  onSaveDoc,
 }: {
   e: Evidence
   deep?: boolean
   pinId: string
+  onSaveDoc?: (id: string, text: string) => void
 }) {
   const isMail = e.kind === 'office'
   const local = hashOfRef(e.asset.ref)
@@ -250,7 +252,14 @@ function DocCard({
      Obsidian 导入的笔记没有文件引用（正文直接存在数据里），
      以前这条判断把它们挡在门外，卡片就是空的。 */
   if (e.kind === 'markdown' && (e.extracted?.text ?? '').trim()) {
-    return <MarkdownCard e={e} deep={deep} pinId={pinId} />
+    return (
+      <MarkdownCard
+        e={e}
+        deep={deep}
+        pinId={pinId}
+        onSave={onSaveDoc}
+      />
+    )
   }
   /* 真的 docx / pptx —— 封面式排版，不要一上来就糊一屏密密麻麻的字 */
   if (local && e.kind === 'office') {
@@ -342,12 +351,24 @@ function MarkdownCard({
   e,
   deep,
   pinId,
+  onSave,
 }: {
   e: Evidence
   deep?: boolean
   pinId: string
+  onSave?: (id: string, text: string) => void
 }) {
   const [zoom, setZoom] = useState(1)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const source = e.extracted?.text ?? ''
+  const previewHtml = useMemo(
+    () =>
+      editing
+        ? sanitizeHtml(marked.parse(draft, { async: false }) as string)
+        : '',
+    [editing, draft],
+  )
   /* 没有本地文件引用（Obsidian 导入 / 纯文本证据）：直接排 HTML。
      LiveFrame 是给"有文件"的场合用的，喂它空引用只会得到一张白纸。 */
   const inline = !hashOfRef(e.asset.ref)
@@ -370,6 +391,46 @@ function MarkdownCard({
       ),
     [e.extracted?.text, e.source.title],
   )
+  if (editing) {
+    return (
+      <div className="sheet sheet--md sheet--live is-focus">
+        <div className="mde-bar">
+          <button className="mde-save" onClick={() => {
+            onSave?.(e.id, draft)
+            setEditing(false)
+          }}>
+            保存
+          </button>
+          <button onClick={() => setEditing(false)}>取消</button>
+          <span className="mde-meta">{draft.length} 字 · Cmd+S 保存</span>
+        </div>
+        <div className="mde-panes">
+          <textarea
+            className="mde-src"
+            value={draft}
+            autoFocus
+            spellCheck={false}
+            onChange={(ev) => setDraft(ev.target.value)}
+            onPointerDown={(ev) => ev.stopPropagation()}
+            onKeyDown={(ev) => {
+              ev.stopPropagation()
+              if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 's') {
+                ev.preventDefault()
+                onSave?.(e.id, draft)
+                setEditing(false)
+              }
+              if (ev.key === 'Escape') setEditing(false)
+            }}
+          />
+          <div
+            className="read-md mde-preview"
+            dangerouslySetInnerHTML={{ __html: previewHtml }}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={'sheet sheet--md sheet--live' + (deep ? ' is-focus' : '')}>
       {inline ? (
@@ -391,6 +452,19 @@ function MarkdownCard({
       )}
       <div className="sheet-foot">
         <span>{e.source.publishedAt}</span>
+        {deep && onSave && (
+          <button
+            className="view-toggle"
+            onPointerDown={(ev) => ev.stopPropagation()}
+            onClick={(ev) => {
+              ev.stopPropagation()
+              setDraft(source)
+              setEditing(true)
+            }}
+          >
+            编辑
+          </button>
+        )}
         <span className="fid">
           {e.source.origin === 'Obsidian' ? 'OBSIDIAN' : 'MD'} ·{' '}
           {Math.max(
@@ -533,6 +607,7 @@ function Sheet({
   deep,
   pinId,
   onEditNote,
+  onSaveDoc,
   onReadLink,
   readingId,
   onSetView,
@@ -541,6 +616,7 @@ function Sheet({
   deep?: boolean
   pinId: string
   onEditNote?: (id: string, text: string) => void
+  onSaveDoc?: (id: string, text: string) => void
   onReadLink?: (evidenceId: string) => void
   readingId?: string | null
   /** 切换 阅读 / 原样 */
@@ -562,7 +638,9 @@ function Sheet({
       return <PdfCard e={e} deep={deep} pinId={pinId} />
     case 'markdown':
     case 'office':
-      return <DocCard e={e} deep={deep} pinId={pinId} />
+      return (
+        <DocCard e={e} deep={deep} pinId={pinId} onSaveDoc={onSaveDoc} />
+      )
     case 'image':
       return <ImageCard e={e} pinId={pinId} />
     case 'note':
@@ -600,6 +678,8 @@ type PinProps = {
     history: { q: string; a: string }[],
   ) => Promise<string>
   onEditNote?: (id: string, text: string) => void
+  /** 文档保存（markdown 编辑后写回） */
+  onSaveDoc?: (id: string, text: string) => void
   /** 站内读取网页正文（走 dev server 代抓，绕开 CORS） */
   onReadLink?: (evidenceId: string) => void
   readingId?: string | null
@@ -642,6 +722,7 @@ const Pin = memo(function Pin({
   onRunSummary,
   onAskEvidence,
   onEditNote,
+  onSaveDoc,
   winbar,
   maxed,
   onPlacement,
@@ -883,6 +964,7 @@ const Pin = memo(function Pin({
             deep={focused}
             pinId={pin.id}
             onEditNote={onEditNote}
+            onSaveDoc={onSaveDoc}
             onReadLink={onReadLink}
             readingId={readingId}
             onSetView={onSetView}
