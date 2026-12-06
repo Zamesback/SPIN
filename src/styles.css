@@ -15,6 +15,9 @@
      宋体是印刷体，写在黑板上会"出戏"——这是用户明确指出的问题。 */
   --chalk: 'Spin Chalk', 'Kaiti SC', 'STKaiti', 'HanziPen SC', 'Songti SC',
     serif;
+  /* 手写体常量：黑板上的粉笔字一直用它，不跟顶栏字体下拉走。
+     左上角标题/要点也用这个 —— 用户要求"和黑板字一个字体"。 */
+  --chalk-hand: 'Spin Chalk', 'Kaiti SC', 'STKaiti', 'HanziPen SC', serif;
   --paper: #f3eee2;
   --ink: #241d16;
   --amber: #e8b45a;
@@ -7279,6 +7282,8 @@ html.is-app .topbar .topright {
 /* 黑板左上角：字号可调（--note-scale 由控件控制） */
 .board-note {
   --note-scale: 1;
+  /* 不跟顶栏字体下拉：黑板字是手写的，左边标题也必须是手写的 */
+  font-family: var(--chalk-hand);
 }
 
 .board-note .bn-title {
