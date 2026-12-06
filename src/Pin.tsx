@@ -13,7 +13,7 @@ import { readerRect } from './data'
 import { hashOfRef } from './assets'
 import { useObjectUrl } from './useAsset'
 import { marked } from 'marked'
-import { markdownDocument } from './docView'
+import { markdownDocument, sanitizeHtml } from './docView'
 import LiveFrame from './LiveFrame'
 import PdfView from './PdfView'
 import DocxView from './DocxView'
@@ -80,11 +80,47 @@ function WebCard({
   onSetView?: (id: string, mode: 'reader' | 'raw') => void
 }) {
   void pinId
+  const [zoom, setZoom] = useState(1)
+  const localHtml = (e.captured?.html ?? '').trim()
   const summary =
     e.aiSummary?.summary?.trim() ||
     e.aiCard?.trim() ||
     e.extracted?.quote?.trim() ||
     ''
+  /* 导入进来的本地 HTML：直接渲染原页面（保留它自己的样式） */
+  if (localHtml.length > 80) {
+    return (
+      <div className={'sheet sheet--web sheet--live' + (deep ? ' is-focus' : '')}>
+        <LiveFrame
+          doc={sanitizeHtml(localHtml)}
+          title={e.source.title}
+          pinId={pinId}
+          zoom={zoom}
+        />
+        <div className="sheet-foot">
+          <span>{e.source.publishedAt}</span>
+          <span className="fid">HTML · 本地文件</span>
+          {deep && (
+            <span className="doc-zoom">
+              <button
+                onPointerDown={(ev) => ev.stopPropagation()}
+                onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))}
+              >
+                −
+              </button>
+              <b>{Math.round(zoom * 100)}%</b>
+              <button
+                onPointerDown={(ev) => ev.stopPropagation()}
+                onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.1).toFixed(2)))}
+              >
+                ＋
+              </button>
+            </span>
+          )}
+        </div>
+      </div>
+    )
+  }
   const points = e.aiSummary?.points ?? []
 
   /* 网页就一张"摘要卡"：标题 + 一页摘要 + 原网址。
