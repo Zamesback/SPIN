@@ -7238,3 +7238,40 @@ html.is-app .topbar .topright {
   font-size: 9.5px;
   color: rgba(233, 240, 235, 0.3);
 }
+
+/* Word 原文渲染（docx-preview）：白纸 + 阴影，像一页 A4 */
+.docx-host {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #eceae5;
+  padding: 10px 8px;
+}
+
+.docx-host .docx-wrapper {
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.docx-host .docx-wrapper > section.docx {
+  margin: 0 auto 12px !important;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45) !important;
+  border-radius: 2px;
+  background: #fff !important;
+}
+
+.docx-host.is-deep .docx-wrapper > section.docx {
+  margin-bottom: 18px !important;
+}
+
+.office-live {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.office-live > * {
+  flex: 1;
+  min-width: 0;
+}

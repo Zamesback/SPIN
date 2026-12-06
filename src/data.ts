@@ -759,8 +759,21 @@ export function contentBox(b: Board): { x: number; y: number; w: number; h: numb
   const by1 = by0 + MIN_BOARD_H
   const fx0 = Math.min(bx0, x0 - padX)
   const fy0 = Math.min(by0, y0 - padY)
-  const fx1 = Math.max(bx1, x1 + padX)
+  let fx1 = Math.max(bx1, x1 + padX)
   const fy1 = Math.max(by1, y1 + padY)
+
+  /* 黑板必须保持"横向长方形"的观感：内容再高，也把宽度补够，
+     而不是让它变成一根纵向的细条。 */
+  const RATIO = 1.32
+  const h = fy1 - fy0
+  const w = fx1 - fx0
+  if (w < h * RATIO) {
+    const extra = h * RATIO - w
+    /* 左右各补一半，视觉上仍然居中 */
+    const left = Math.min(extra / 2, Math.max(0, fx0 - (x0 - padX)))
+    void left
+    fx1 += extra
+  }
   return { x: fx0, y: fy0, w: fx1 - fx0, h: fy1 - fy0 }
 }
 

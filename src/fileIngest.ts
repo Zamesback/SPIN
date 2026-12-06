@@ -11,6 +11,8 @@ const EXT_KIND: Record<string, EvidenceKind> = {
   txt: 'markdown',
   docx: 'office',
   pptx: 'office',
+  html: 'web',
+  htm: 'web',
   png: 'image',
   jpg: 'image',
   jpeg: 'image',
@@ -27,6 +29,8 @@ const MIME_OF: Record<string, string> = {
   txt: 'text/plain',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  html: 'text/html',
+  htm: 'text/html',
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -76,7 +80,9 @@ export async function evidenceFromFile(file: File): Promise<Evidence | null> {
           : 'DOCX'
         : kind === 'image'
           ? 'IMAGE'
-          : 'MARKDOWN'
+          : ext === 'html' || ext === 'htm'
+            ? 'HTML'
+            : 'MARKDOWN'
 
   const ev: Evidence = {
     id,
@@ -98,6 +104,23 @@ export async function evidenceFromFile(file: File): Promise<Evidence | null> {
   if (kind === 'markdown') {
     const text = await file.text()
     ev.extracted = { text: text.slice(0, 120_000), quote: firstLine(text) }
+  }
+  /* 本地 HTML：整篇塞进 captured.html，卡片用 LiveFrame 渲染 */
+  if (kind === 'web' && (ext === 'html' || ext === 'htm')) {
+    const text = await file.text()
+    ev.captured = { html: text }
+    ev.source.origin = '本地网页'
+    ev.extracted = {
+      text: text
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, '\n')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.length > 1)
+        .join('\n')
+        .slice(0, 120_000),
+    }
   }
   /* Word / PPT：必须当场把正文抠出来。
      以前只存原件不抽正文，于是卡片只有标题、AI 也读不到任何东西。 */

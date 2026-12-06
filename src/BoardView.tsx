@@ -259,6 +259,37 @@ export default function BoardView({
     [board.chalkShapes],
   )
 
+  /* 拖拽的兜底清理：指针在别处松开、窗口失焦、系统打断时，
+     卡片会"粘在鼠标上"跟着走（capture 丢了但 dragRef 还在）。
+     所以全局监听一次，任何情况都收尾。 */
+  useEffect(() => {
+    const stop = () => {
+      if (dragRef.current) {
+        dragRef.current = null
+        setDraggingPin(null)
+        onCommitHistory()
+      }
+      shapeDragRef.current = null
+      wireRefStop()
+    }
+    const wireRefStop = () => {
+      try {
+        modeRef.current = null
+      } catch {
+        /* ignore */
+      }
+    }
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+    window.addEventListener('blur', stop)
+    return () => {
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('blur', stop)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   /* 拖动形状笔迹（对象） */
   const shapeDragRef = useRef<{ id: string; lx: number; ly: number } | null>(
     null,
@@ -383,6 +414,9 @@ export default function BoardView({
   } | null>(null)
   const pullRef = useRef<string | null>(null)
   const clickTimer = useRef<number | null>(null)
+  /* 自己数点击次数：pointerdown 上的 preventDefault 会把浏览器的 dblclick 吃掉，
+     所以不能依赖 onDoubleClick */
+  const lastTap = useRef<{ id: string; t: number } | null>(null)
 
   /* ---------------------------- 坐标换算 ---------------------------- */
 
@@ -521,9 +555,18 @@ export default function BoardView({
       dragRef.current = null
       setDraggingPin(null)
       onCommitHistory()
-      /* 单击不再打开卡片 —— 选工具、拖拽、误触都会打开展开态，太吵。
-         现在：拖动=移动，双击=打开（onPinDbl 里已经在做）。 */
-      void d
+      /* 单击不再打开卡片；**同一张卡 350ms 内第二次按下就当双击**。
+         不用浏览器 dblclick：pointerdown 的 preventDefault 会让它不触发。 */
+      if (d && !d.moved) {
+        const now = Date.now()
+        const prev = lastTap.current
+        if (prev && prev.id === _pinId && now - prev.t < 350) {
+          lastTap.current = null
+          onFocus(_pinId)
+          return
+        }
+        lastTap.current = { id: _pinId, t: now }
+      }
       return
     }
     const from = wire?.from
@@ -1391,7 +1434,7 @@ export default function BoardView({
                 type="file"
                 multiple
                 hidden
-                accept=".pdf,.md,.markdown,.txt,.docx,.pptx,.png,.jpg,.jpeg,.gif,.webp,.avif,.svg"
+                accept=".pdf,.md,.markdown,.txt,.docx,.pptx,.html,.htm,.png,.jpg,.jpeg,.gif,.webp,.avif,.svg"
                 onChange={(ev) => {
                   const fs = ev.target.files
                   if (fs?.length) onFiles(fs)

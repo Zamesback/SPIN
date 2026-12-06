@@ -2015,8 +2015,9 @@ export default function App() {
                   }
                   setLibrary((lib) => [...lib, ev])
                   const [w, h] = sizeOf('web')
-                  const px = camera.x + (Math.random() - 0.5) * 300 - w / 2
-                  const py = camera.y + (Math.random() - 0.5) * 220 - h / 2
+                  /* 落在板内一块固定区域，避免把黑板撑成瘦长条 */
+                  const px = -160 + (Math.random() - 0.5) * 260 - w / 2
+                  const py = 120 + (Math.random() - 0.5) * 200 - h / 2
                   commit((b) => ({
                     ...b,
                     tray: b.tray.includes(id) ? b.tray : [...b.tray, id],

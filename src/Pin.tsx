@@ -232,17 +232,18 @@ function DocCard({
           </div>
         </div>
 
-        {/* 小卡片只给封面；打开后才在下面接着排正文 */}
-        {deep &&
-          (text ? (
-            <div className="doc-body doc-body--live fc-body">
-              <pre className="office-text">{text}</pre>
-            </div>
-          ) : (
-            <div className="doc-body doc-body--live fc-body">
-              <DocxView e={e} pinId={pinId} />
-            </div>
-          ))}
+        {/* 打开后才排正文：docx 用原始版式渲染；pptx/其它退回纯文本 */}
+        {deep && (
+          <div className="office-live">
+            {label === 'PPTX' ? (
+              <div className="doc-body doc-body--live">
+                <pre className="office-text">{text}</pre>
+              </div>
+            ) : (
+              <DocxView e={e} deep={deep} />
+            )}
+          </div>
+        )}
       </div>
     )
   }
