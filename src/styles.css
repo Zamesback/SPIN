@@ -7275,3 +7275,55 @@ html.is-app .topbar .topright {
   flex: 1;
   min-width: 0;
 }
+
+/* 黑板左上角：字号可调（--note-scale 由控件控制） */
+.board-note {
+  --note-scale: 1;
+}
+
+.board-note .bn-title {
+  font-size: calc(var(--ns-title, 42px) * var(--note-scale));
+}
+
+.board-note .bn-list {
+  font-size: calc(26px * var(--note-scale));
+}
+
+.board-note .bn-ai li {
+  font-size: calc(19px * var(--note-scale));
+}
+
+.bn-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  opacity: 0.55;
+  transition: opacity 140ms ease;
+}
+
+.bn-scale:hover {
+  opacity: 1;
+}
+
+.bn-scale button {
+  border: 1px solid rgba(236, 231, 219, 0.28);
+  background: transparent;
+  color: rgba(236, 231, 219, 0.7);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-family: var(--sans);
+}
+
+.bn-scale button:hover {
+  border-color: rgba(240, 180, 40, 0.5);
+  color: #f3d79b;
+}
+
+.bn-scale b {
+  font-size: 9.5px;
+  font-family: var(--sans);
+  color: rgba(236, 231, 219, 0.5);
+  font-weight: 400;
+}

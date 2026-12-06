@@ -11,7 +11,7 @@ import type { Evidence, Pinned } from './types'
 import { KIND_COLOR } from './kindMeta'
 import { readerRect } from './data'
 import { hashOfRef } from './assets'
-import { useObjectUrl } from './useAsset'
+import { useAssetText, useObjectUrl } from './useAsset'
 import { marked } from 'marked'
 import { markdownDocument } from './docView'
 import LiveFrame from './LiveFrame'
@@ -81,7 +81,16 @@ function WebCard({
 }) {
   void pinId
   const [zoom, setZoom] = useState(1)
-  const localHtml = (e.captured?.html ?? '').trim()
+  const isHtmlFile =
+    e.file?.label === 'HTML' ||
+    e.asset.mime === 'text/html' ||
+    e.source.origin === '本地网页'
+  /* 老记录（修复前导入）没有 captured.html，但原件还在 IndexedDB 里 —— 现读 */
+  const assetText = useAssetText(isHtmlFile ? e.asset.ref : undefined)
+  const localHtml = (
+    (e.captured?.html ?? '').trim() ||
+    (isHtmlFile ? (assetText ?? '').trim() : '')
+  )
   const summary =
     e.aiSummary?.summary?.trim() ||
     e.aiCard?.trim() ||

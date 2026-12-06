@@ -35,7 +35,16 @@ export default function ChalkTextLayer({
   interactive,
 }: Props) {
   const [draft, setDraft] = useState('')
-  const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null)
+  /* 拖动时不走 React 状态（每帧 commit 会卡）；
+     直接改元素位置，松手才真正写进数据。 */
+  const dragRef = useRef<{
+    id: string
+    el: HTMLElement
+    startX: number
+    startY: number
+    origX: number
+    origY: number
+  } | null>(null)
   const ref = useRef<HTMLTextAreaElement | null>(null)
 
   const editing = items.find((t) => t.id === editingId) ?? null
@@ -93,21 +102,34 @@ export default function ChalkTextLayer({
             onPointerDown={(e) => {
               if (!onMove || !interactive) return
               e.stopPropagation()
-              ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+              const el = e.currentTarget as HTMLElement
+              el.setPointerCapture(e.pointerId)
               dragRef.current = {
                 id: t.id,
-                dx: e.clientX - t.x,
-                dy: e.clientY - t.y,
+                el,
+                startX: e.clientX,
+                startY: e.clientY,
+                origX: t.x,
+                origY: t.y,
               }
             }}
             onPointerMove={(e) => {
               const d = dragRef.current
-              if (!d || d.id !== t.id || !onMove) return
-              onMove(t.id, e.clientX - d.dx, e.clientY - d.dy)
+              if (!d || d.id !== t.id) return
+              /* 直接改位置：跟手，没有 React 重渲染的顿挫 */
+              d.el.style.left = d.origX + (e.clientX - d.startX) + 'px'
+              d.el.style.top = d.origY + (e.clientY - d.startY) + 'px'
             }}
             onPointerUp={(e) => {
+              const d = dragRef.current
               dragRef.current = null
               ;(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId)
+              if (!d || !onMove) return
+              const dx = e.clientX - d.startX
+              const dy = e.clientY - d.startY
+              if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+                onMove(d.id, d.origX + dx, d.origY + dy)
+              }
             }}
             onDoubleClick={(e) => {
               e.stopPropagation()

@@ -295,6 +295,14 @@ export default function BoardView({
     null,
   )
   const [selShape, setSelShape] = useState<string | null>(null)
+  /* 左上角标题/要点/解读的字号缩放（存本地，整块板通用） */
+  const [noteScale, setNoteScale] = useState(() => {
+    const v = Number(localStorage.getItem('spin.noteScale'))
+    return Number.isFinite(v) && v >= 0.6 && v <= 2 ? v : 1
+  })
+  useEffect(() => {
+    localStorage.setItem('spin.noteScale', String(noteScale))
+  }, [noteScale])
 
   /** 点到形状上了吗（线/箭头按线段距离，圆按椭圆边界距离） */
   const hitShape = useCallback(
@@ -1106,6 +1114,7 @@ export default function BoardView({
               left: frameBox.x + 96,
               top: frameBox.y + 84,
               width: Math.min(760, Math.max(420, frameBox.w * 0.34)),
+              ['--note-scale' as string]: String(noteScale),
             }}
             onPointerDown={(e) => e.stopPropagation()}
           >
@@ -1176,6 +1185,21 @@ export default function BoardView({
             {boardAiErr && <p className="bn-ai-err">{boardAiErr}</p>}
             {aiRelErr && <p className="bn-ai-err">{aiRelErr}</p>}
             {sumErr && <p className="bn-ai-err">{sumErr}</p>}
+            <span className="bn-scale" onPointerDown={(e) => e.stopPropagation()}>
+              <button
+                title="字小一点"
+                onClick={() => setNoteScale((v) => Math.max(0.6, +(v - 0.1).toFixed(2)))}
+              >
+                A−
+              </button>
+              <b>{Math.round(noteScale * 100)}%</b>
+              <button
+                title="字大一点"
+                onClick={() => setNoteScale((v) => Math.min(2, +(v + 0.1).toFixed(2)))}
+              >
+                A+
+              </button>
+            </span>
             {!summaryEdit && (
               <button
                 className="bn-edit"
