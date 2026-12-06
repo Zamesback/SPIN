@@ -13,6 +13,7 @@ import { readerRect } from './data'
 import { hashOfRef } from './assets'
 import { useAssetText, useObjectUrl } from './useAsset'
 import { marked } from 'marked'
+import { safeName, saveBlob } from './exportDoc'
 import { markdownDocument, sanitizeHtml } from './docView'
 import LiveFrame from './LiveFrame'
 import PdfView from './PdfView'
@@ -465,6 +466,28 @@ function MarkdownCard({
             }}
           >
             编辑
+          </button>
+        )}
+        {deep && (
+          <button
+            className="view-toggle"
+            onPointerDown={(ev) => ev.stopPropagation()}
+            onClick={(ev) => {
+              ev.stopPropagation()
+              const md = e.extracted?.text ?? ''
+              void saveBlob(
+                new Blob([md], { type: 'text/markdown;charset=utf-8' }),
+                `${safeName(e.source.title, '笔记')}.md`,
+                [
+                  {
+                    description: 'Markdown',
+                    accept: { 'text/markdown': ['.md'] },
+                  },
+                ],
+              )
+            }}
+          >
+            导出 .md
           </button>
         )}
         <span className="fid">

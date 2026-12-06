@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAssetBlob } from './useAsset'
-import { downloadBlob, htmlToDocx } from './wordEdit'
+import { htmlToDocx } from './wordEdit'
+import { safeName, saveBlob } from './exportDoc'
 import type { Evidence } from './types'
 
 /**
@@ -67,8 +68,16 @@ export default function DocxEdit({
     setBusy(true)
     try {
       const blobOut = await htmlToDocx(hostRef.current.innerHTML)
-      const name = (e.source.title || '文档').replace(/[\\/:*?"<>|]/g, '_')
-      downloadBlob(blobOut, `${name}.docx`)
+      const name = safeName(e.source.title, '文档')
+      await saveBlob(blobOut, `${name}.docx`, [
+        {
+          description: 'Word 文档',
+          accept: {
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+              ['.docx'],
+          },
+        },
+      ])
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {

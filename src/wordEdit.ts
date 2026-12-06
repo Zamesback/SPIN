@@ -172,13 +172,3 @@ export async function htmlToDocx(html: string): Promise<Blob> {
   })
   return Packer.toBlob(document)
 }
-
-/** 下载 Blob 到本地 */
-export function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 4000)
-}
