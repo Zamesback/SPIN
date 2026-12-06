@@ -13,7 +13,7 @@ import { readerRect } from './data'
 import { hashOfRef } from './assets'
 import { useObjectUrl } from './useAsset'
 import { marked } from 'marked'
-import { markdownDocument, sanitizeHtml } from './docView'
+import { markdownDocument } from './docView'
 import LiveFrame from './LiveFrame'
 import PdfView from './PdfView'
 import DocxView from './DocxView'
@@ -91,8 +91,11 @@ function WebCard({
   if (localHtml.length > 80) {
     return (
       <div className={'sheet sheet--web sheet--live' + (deep ? ' is-focus' : '')}>
+        {/* 本地 HTML **不做脚本消毒**：很多"网页另存为"的文件靠 JS 才显示内容，
+            消毒掉就只剩白纸。iframe 是 sandbox="allow-scripts"（不透明源），
+            它拿不到我们页面的任何东西，安全边界还在。 */}
         <LiveFrame
-          doc={sanitizeHtml(localHtml)}
+          doc={localHtml}
           title={e.source.title}
           pinId={pinId}
           zoom={zoom}
