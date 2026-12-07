@@ -80,9 +80,9 @@ export default function Canvas({
     (c: Camera) => {
       const el = worldRef.current
       if (el) {
-        el.style.transform = `translate(${vp.w / 2 + offsetX - c.x * c.z}px, ${
+        el.style.transform = `translate3d(${vp.w / 2 + offsetX - c.x * c.z}px, ${
           vp.h / 2 - c.y * c.z
-        }px) scale(${c.z})`
+        }px, 0) scale(${c.z})`
       }
     },
     [vp.w, vp.h, offsetX],

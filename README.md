@@ -566,6 +566,22 @@ src/
 
 ---
 
+## 2026-12-06（第六场）缩放更顺 + AI 解读字体
+
+**卡顿的三个真因**（都在 CSS 层，不在 React）：
+
+| 原因 | 处理 |
+|---|---|
+| `.world` **常驻** `will-change: transform` | 换成只有 `.canvas.is-moving` 时才开（常驻会逼浏览器一直维护整板大小的 GPU 纹理） |
+| 缩放/平移时**粉笔 SVG 滤镜**跟着重新光栅化 | `.is-moving` 期间对 `.board-note / .chalk-text / .chalk-shape / .strings` 关掉 `filter`，松手恢复 |
+| 移动中卡片阴影（大面积 blur） | `.is-moving` 期间 `box-shadow: none` |
+
+另外：程序性缩放（+/− 按钮）的过渡从 **780ms 缩到 300ms**；world 用 `translate3d` 走合成层。
+
+**字体**：`一块板黑体、一块板手写` 的原因 —— 只有 AI 解读块 `.bn-ai li`
+还写着 `font-family: var(--chalk)`（跟随顶栏下拉），要点 `.bn-list` 已经固定手写体。
+现在两者都改成 `var(--chalk-hand)`。
+
 ## 2026-12-06（第五场）导出 · 第三期
 
 - `src/exportDoc.ts`：统一的 `saveBlob()`

@@ -439,11 +439,10 @@ button {
   left: 0;
   top: 0;
   transform-origin: 0 0;
-  will-change: transform;
 }
 
 .world.is-smooth {
-  transition: transform 780ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 300ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .chalkboard {
@@ -4495,6 +4494,22 @@ button.wb-slot:hover .wb-close {
   will-change: transform;
 }
 
+/* 缩放/平移过程中关掉粉笔颗粒滤镜：
+   SVG filter 会在每次 transform 变化时重新光栅化，是大板子卡顿的主因。
+   松手后 .is-moving 去掉，颗粒自动回来。 */
+.canvas.is-moving .board-note,
+.canvas.is-moving .chalk-text,
+.canvas.is-moving .chalk-shape,
+.canvas.is-moving .strings {
+  filter: none !important;
+}
+
+/* 卡片阴影在移动时也降级（大面积 blur 同样吃 GPU） */
+.canvas.is-moving .pin,
+.canvas.is-moving .sheet {
+  box-shadow: none !important;
+}
+
 .canvas.is-moving {
   cursor: grabbing;
 }
@@ -5782,7 +5797,8 @@ html.is-app .topbar .topright {
 }
 
 .bn-ai li {
-  font-family: var(--chalk);
+  /* 跟左边标题一致：固定手写体，不跟顶栏字体下拉 */
+  font-family: var(--chalk-hand);
   font-size: 19px;
   line-height: 1.85;
   color: rgba(238, 233, 220, 0.82);
