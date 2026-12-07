@@ -881,6 +881,12 @@ export default function App() {
     )
   }, [])
 
+  /* 切板即复位：开着某张纸，不该带进别的板 */
+  useEffect(() => {
+    setFocusPin(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId])
+
   const setBoardSummary = useCallback(
     (lines: string[]) => commit((b) => ({ ...b, summary: lines })),
     [commit],
