@@ -566,6 +566,20 @@ src/
 
 ---
 
+## 2026-12-06（第七场）要点跨板串味 · 编辑态出不来
+
+**Bug 1：A 板点的「改要点」，存到了 B 板**
+- `summaryEdit` / `summaryDraft` 是 BoardView 的本地 state，**切换板子不会重置**
+- 于是：A 板进入编辑 → 切到 B 板 → 点「存」→ A 板草稿被写进 B 板
+- 修：`useEffect(() => { setSummaryEdit(false); setSummaryDraft(''); setSelShape(null) }, [board.id])`
+
+**Bug 2：点 A−/A+ 弹出编辑框，且退不出去**
+- `.bn-scale` 只挡了 `pointerdown`，**`click` 还在冒泡**，落到相邻的「改要点」
+- 修：`.bn-scale` 加 `onClick` 阻止冒泡；另外**点板上空白处自动收起编辑态**
+
+实测：A 板 `26px → 28.6px`（A+ 生效）且不进编辑；A 板进入编辑后切到 B 板，
+B 板显示自己的要点、**编辑框已关闭** ✅
+
 ## 2026-12-06（第六场）缩放更顺 + AI 解读字体
 
 **卡顿的三个真因**（都在 CSS 层，不在 React）：

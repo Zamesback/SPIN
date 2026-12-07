@@ -363,6 +363,14 @@ export default function BoardView({
   const [annoOn, setAnnoOn] = useState(false)
   const [focusTab, setFocusTab] = useState<'summary' | 'doc'>('doc')
   const [summaryEdit, setSummaryEdit] = useState(false)
+  /* 切板必须清掉编辑态与草稿：
+     否则在 A 板点了「改要点」，切到 B 板再点「存」，
+     A 板的要点就会被写进 B 板（真实踩到过的 bug）。 */
+  useEffect(() => {
+    setSummaryEdit(false)
+    setSummaryDraft('')
+    setSelShape(null)
+  }, [board.id])
   const [summaryDraft, setSummaryDraft] = useState('')
   const bnInputRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -811,6 +819,8 @@ export default function BoardView({
             }
           }
         }
+        /* 点空白处先把"改要点"收起来，避免卡在编辑态出不来 */
+        if (summaryEdit) setSummaryEdit(false)
         /* 打开着一张纸时，点板上任何空白处就退回黑板（等同于红灯） */
         if (focusPin) {
           const t = e.target as HTMLElement
@@ -1189,7 +1199,11 @@ export default function BoardView({
             {boardAiErr && <p className="bn-ai-err">{boardAiErr}</p>}
             {aiRelErr && <p className="bn-ai-err">{aiRelErr}</p>}
             {sumErr && <p className="bn-ai-err">{sumErr}</p>}
-            <span className="bn-scale" onPointerDown={(e) => e.stopPropagation()}>
+            <span
+              className="bn-scale"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 title="字小一点"
                 onClick={() => setNoteScale((v) => Math.max(0.6, +(v - 0.1).toFixed(2)))}
