@@ -192,6 +192,8 @@ export default function App() {
   const [playing, setPlaying] = useState<{ track: number; step: number } | null>(null)
   const [selectedRel, setSelectedRel] = useState<string | null>(null)
   const [dropping, setDropping] = useState(false)
+  /* BoardView 在 dragOver 时把落点的世界坐标写进来，drop 时用它钉卡 */
+  const dropWorldRef = useRef<{ x: number; y: number } | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const isFull = useIsFullscreen()
@@ -881,6 +883,28 @@ export default function App() {
     )
   }, [])
 
+  /* 粘贴：截图工具（Cmd+Shift+4）后直接 Cmd+V，钉在镜头中心 */
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items
+      if (!items || !items.length) return
+      const files: File[] = []
+      for (const it of Array.from(items)) {
+        if (it.kind !== 'file') continue
+        const f = it.getAsFile()
+        if (f) files.push(f)
+      }
+      if (!files.length) return
+      e.preventDefault()
+      const at =
+        view === 'board' && board ? { x: camera.x, y: camera.y } : undefined
+      void ingestFiles(files, at)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, board?.id, camera.x, camera.y])
+
   /* 切板即复位：开着某张纸，不该带进别的板 */
   useEffect(() => {
     setFocusPin(null)
@@ -1054,7 +1078,11 @@ export default function App() {
   )
 
   const ingestFiles = useCallback(
-    async (files: FileList | File[]) => {
+    /**
+     * @param at 给了世界坐标就**直接钉到板上那个位置**（拖到黑板上松手时用）；
+     *           不给就只进料槽。
+     */
+    async (files: FileList | File[], at?: { x: number; y: number }) => {
       if (!files || !files.length) return
       setToast('正在读取文件…')
       const { added, skipped, errors } = await evidenceFromFiles(files)
@@ -1068,10 +1096,30 @@ export default function App() {
         setSelected((prev) => new Set([...prev, ...added.map((a) => a.id)]))
         /* 新收进来的东西直接进当前这块板的料槽（料槽是每块板自己的） */
         if (board) {
-          commit((b) => ({
-            ...b,
-            tray: [...new Set([...b.tray, ...added.map((a) => a.id)])],
-          }))
+          commit((b) => {
+            const tray = [...new Set([...b.tray, ...added.map((a) => a.id)])]
+            if (!at) return { ...b, tray }
+            /* 拖到板上的：直接钉在落点，多张自动错开一点 */
+            const pins = [...b.pins]
+            added.forEach((ev, i) => {
+              const [w, h] = sizeOf(ev.kind)
+              pins.push({
+                id: 'pin-' + Math.random().toString(36).slice(2, 10),
+                evidenceId: ev.id,
+                placement: {
+                  x: at.x + i * 36 - w / 2,
+                  y: at.y + i * 36 - h / 2,
+                  w,
+                  h,
+                  rotation: (Math.random() - 0.5) * 3,
+                  z: 30 + pins.length,
+                },
+                roles: [],
+                viewport: {},
+              })
+            })
+            return { ...b, tray, pins }
+          })
         }
         setToast(
           `已收进料槽：${added.map((a) => a.source.title).slice(0, 2).join('、')}${
@@ -2232,7 +2280,10 @@ export default function App() {
         if (!e.dataTransfer?.files?.length) return
         e.preventDefault()
         setDropping(false)
-        void ingestFiles(e.dataTransfer.files)
+        /* 落在黑板上 → 直接钉在那个位置；落在别处 → 只进料槽 */
+        const at = dropWorldRef.current
+        dropWorldRef.current = null
+        void ingestFiles(e.dataTransfer.files, at ?? undefined)
       }}
     >
       <header className="topbar">
@@ -2419,6 +2470,9 @@ export default function App() {
           <BoardView
             board={board}
             boards={boards}
+            onDropAt={(p) => {
+              dropWorldRef.current = p
+            }}
             library={library}
             evMap={evMap}
             bookmarklet={bookmarklet}

@@ -130,6 +130,8 @@ type Props = {
   onAdoptAllRels: () => void
   onAdoptAndLayout: () => void
   onDropRels: () => void
+  /** 文件落在板面上的世界坐标（App 用它决定钉在哪） */
+  onDropAt: (p: { x: number; y: number } | null) => void
   onEditRelLabel: (relId: string, text: string) => void
   sumBusy: boolean
   sumDone: number
@@ -226,6 +228,7 @@ export default function BoardView({
   onAdoptAllRels,
   onAdoptAndLayout,
   onDropRels,
+  onDropAt,
   onEditRelLabel,
   sumBusy,
   sumDone,
@@ -720,6 +723,14 @@ export default function BoardView({
         (draggingPin ? ' is-dragging-pin' : '')
       }
       ref={rootRef}
+      onDragOver={(e) => {
+        if (!e.dataTransfer?.types?.includes('Files')) return
+        e.preventDefault()
+        onDropAt(toWorld(e.clientX, e.clientY))
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) onDropAt(null)
+      }}
       onPointerDown={(e) => {
         if (tool === 'hand' && !playing) {
           const el = e.target as HTMLElement
