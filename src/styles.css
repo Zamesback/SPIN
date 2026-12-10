@@ -7590,8 +7590,10 @@ html.is-app .topbar .topright {
 .board-import {
   position: absolute;
   top: calc(var(--mb, 0px) + 14px);
-  right: 18px;
+  /* 料槽展开时把它顶开，别压住料槽的「＋」 */
+  right: calc(var(--chute, 0px) + 18px);
   z-index: 1210;
+  transition: right 220ms ease;
 }
 
 .bi-main {

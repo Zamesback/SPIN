@@ -19,18 +19,26 @@ p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) })
 
 // 每次先退出聚焦（拉远），再双击下一块 —— 这才是真实讲法
 const walk = async (id, wait = 1500) => {
-  const bb = await p.locator(`[data-pin-id="${id}"]`).boundingBox()
+  /* 传 id 就用固定卡；传 null 就取板上第一张（素材跟着板走之后，种子数据不一定在） */
+  const sel = id ? `[data-pin-id="${id}"]` : '[data-pin]'
+  const node = p.locator(sel).first()
+  if (!(await node.count())) return
+  const bb = await node.boundingBox()
   await p.mouse.dblclick(bb.x + bb.width / 2, bb.y + bb.height / 2)
   await sleep(wait)
 }
 
 await p.goto('http://127.0.0.1:5183/', { waitUntil: 'networkidle' })
-/* 现在起始页是板画廊，先进收件箱 */
+/* 收件箱已移除（素材跟着板走）：直接从板画廊进第一块板 */
 if (await p.locator('.gallery').count()) {
-  await p.locator('.tab', { hasText: '收件箱' }).click()
-  await sleep(700)
+  const first = p.locator('.gal-card').first()
+  if (await first.count()) {
+    await first.click()
+  } else {
+    await p.locator('.gal-new').click()
+  }
+  await sleep(1200)
 }
-await p.getByRole('button', { name: /一拍摊开/ }).click()
 /* 侧栏默认收起了，这里展开，后面的断言按展开态走 */
 await sleep(1600)
 if (await p.locator('.sb-handle').count()) {
@@ -59,7 +67,7 @@ if (await p.locator('.cside-add').count()) {
 }
 await sleep(1900)
 
-await walk('pin-ev-financing')
+await walk(null)
 await p.keyboard.press('Escape'); await sleep(1200)
 await walk('pin-ev-audit', 2200)
 await p.screenshot({ path: `${OUT}/a-rec.png` })
