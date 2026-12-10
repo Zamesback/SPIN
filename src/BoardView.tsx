@@ -10,6 +10,7 @@ import Pin, { type PinMode } from './Pin'
 import Strings, { relationMid } from './Strings'
 import ChalkLayer from './ChalkLayer'
 import ChalkTextLayer from './ChalkTextLayer'
+import { CHALK_FONTS } from './fonts'
 import type {
   AnnotationColor,
   Board,
@@ -121,6 +122,7 @@ type Props = {
   chalkFont: string
   chalkFonts: { id: string; name: string }[]
   onChalkFont: (id: string) => void
+  onSetNoteFont: (id: string) => void
   onAiReadBoard: () => void
   aiRels: Relation[]
   aiRelBusy: boolean
@@ -219,6 +221,7 @@ export default function BoardView({
   chalkFont,
   chalkFonts,
   onChalkFont,
+  onSetNoteFont,
   onAiReadBoard,
   aiRels,
   aiRelBusy,
@@ -366,6 +369,8 @@ export default function BoardView({
   const [annoOn, setAnnoOn] = useState(false)
   const [focusTab, setFocusTab] = useState<'summary' | 'doc'>('doc')
   const [summaryEdit, setSummaryEdit] = useState(false)
+  const [titleEdit, setTitleEdit] = useState(false)
+  const [titleDraft, setTitleDraft] = useState('')
   /* 切板必须清掉编辑态与草稿：
      否则在 A 板点了「改要点」，切到 B 板再点「存」，
      A 板的要点就会被写进 B 板（真实踩到过的 bug）。 */
@@ -1140,10 +1145,46 @@ export default function BoardView({
               top: frameBox.y + 84,
               width: Math.min(760, Math.max(420, frameBox.w * 0.34)),
               ['--note-scale' as string]: String(noteScale),
+              fontFamily: board.noteFont
+                ? (CHALK_FONTS.find((f) => f.id === board.noteFont)?.stack ??
+                  'var(--chalk-hand)')
+                : 'var(--chalk-hand)',
             }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <div className="bn-title">{board.title}</div>
+            {titleEdit ? (
+              <input
+                className="bn-title-input"
+                autoFocus
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onPointerDown={(e) => e.stopPropagation()}
+                onBlur={() => {
+                  onRenameBoard(board.id, titleDraft)
+                  setTitleEdit(false)
+                }}
+                onKeyDown={(e) => {
+                  e.stopPropagation()
+                  if (e.key === 'Enter') {
+                    onRenameBoard(board.id, titleDraft)
+                    setTitleEdit(false)
+                  }
+                  if (e.key === 'Escape') setTitleEdit(false)
+                }}
+              />
+            ) : (
+              <div
+                className="bn-title"
+                title="双击改板名"
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  setTitleDraft(board.title)
+                  setTitleEdit(true)
+                }}
+              >
+                {board.title}
+              </div>
+            )}
             <div className="bn-meta">
               {board.pins.length} 块证据 ·{' '}
               {
@@ -1210,6 +1251,20 @@ export default function BoardView({
             {boardAiErr && <p className="bn-ai-err">{boardAiErr}</p>}
             {aiRelErr && <p className="bn-ai-err">{aiRelErr}</p>}
             {sumErr && <p className="bn-ai-err">{sumErr}</p>}
+            <select
+              className="bn-font"
+              value={board.noteFont ?? 'hand'}
+              title="左边这些字用什么字体"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => onSetNoteFont(e.target.value)}
+            >
+              {CHALK_FONTS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
             <span
               className="bn-scale"
               onPointerDown={(e) => e.stopPropagation()}

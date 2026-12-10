@@ -916,6 +916,11 @@ export default function App() {
     [commit],
   )
 
+  const setNoteFont = useCallback(
+    (id: string) => commit((b) => ({ ...b, noteFont: id })),
+    [commit],
+  )
+
   const addChalk = useCallback(
     (s: ChalkStroke) => commit((b) => ({ ...b, chalk: [...b.chalk, s] })),
     [commit],
@@ -2525,6 +2530,7 @@ export default function App() {
             onUpdateDocText={updateDocText}
             onUpdateDocHtml={updateDocHtml}
             onSetBoardSummary={setBoardSummary}
+                    onSetNoteFont={setNoteFont}
             boardAiBusy={boardAiBusy}
             boardAiErr={boardAiErr}
             chalkFont={chalkFont}

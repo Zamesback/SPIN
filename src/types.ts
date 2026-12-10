@@ -197,6 +197,8 @@ export interface Board {
   annotations: Annotation[]
   /** 黑板左上角的要点摘要（不是目录，是给整块板看的 3–6 条） */
   summary: string[]
+  /** 左上角标题/要点用的字体 id（CHALK_FONTS）；不填 = 手写体 */
+  noteFont?: string
   /** AI 对整块板的解读（结论向），显示在要点下面 */
   aiBoard?: { lines: string[]; at: string }
   camera: { x: number; y: number; z: number }
