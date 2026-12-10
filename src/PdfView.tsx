@@ -89,6 +89,40 @@ function PdfPage({
             page.render({ canvasContext: ctx, viewport: vp } as never).promise,
           )
         }
+        /* 文本层：让字能选中、能复制、能被 AI 读。
+           canvas 负责"看起来像 PDF"，文本层负责"能用"。 */
+        if (!cancelled) {
+          try {
+            const pdfjs = await import('pdfjs-dist')
+            const cssVp = page.getViewport({ scale: width / base.width })
+            let layer = host.querySelector('.textLayer') as HTMLElement | null
+            if (!layer) {
+              layer = document.createElement('div')
+              layer.className = 'textLayer'
+              host.appendChild(layer)
+            }
+            layer.innerHTML = ''
+            const TextLayer = (
+              pdfjs as unknown as {
+                TextLayer: new (o: {
+                  textContentSource: unknown
+                  container: HTMLElement
+                  viewport: unknown
+                }) => { render: () => Promise<void> }
+              }
+            ).TextLayer
+            if (TextLayer) {
+              const tl = new TextLayer({
+                textContentSource: page.streamTextContent(),
+                container: layer,
+                viewport: cssVp,
+              })
+              await tl.render()
+            }
+          } catch {
+            /* 没有文本层不影响看图 */
+          }
+        }
         if (!cancelled) setDone(true)
       } catch {
         /* 单页失败不拖垮整份文档 */
