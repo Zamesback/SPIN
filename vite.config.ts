@@ -14,8 +14,171 @@ function spinReader() {
         ) => void
       }
     }) {
-      /* 搜索：用必应的 HTML 结果页，不需要 API key。
-         返回 [{title, url, snippet}]，让 AI 自己挑要读哪几篇。 */
+      /* 搜索：走百度 + 真实 Chromium。
+         - 纯 fetch 搜必应/百度都会被反爬降级（返回"看似正常但完全无关"的结果，实测过）
+         - 所以用和 /shot 同一个 Chromium，拿真实 DOM；百度给的是跳转链接，
+           再把前几条跳转在浏览器里打开一次，取出真实地址
+         - 浏览器实例全局复用，避免每次搜索都冷启动 */
+
+      let searchBrowser: Promise<import('playwright-core').Browser> | null = null
+      const getSearchBrowser = async () => {
+        if (!searchBrowser) {
+          const { homedir } = await import('node:os')
+          const { join } = await import('node:path')
+          const fs = await import('node:fs')
+          let exe = ''
+          try {
+            const base = join(homedir(), 'Library/Caches/ms-playwright')
+            for (const d of fs.readdirSync(base)) {
+              if (!d.startsWith('chromium-')) continue
+              for (const sub of [
+                'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+                'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+              ]) {
+                const p2 = join(base, d, sub)
+                if (fs.existsSync(p2)) exe = p2
+              }
+            }
+          } catch {
+            /* ignore */
+          }
+          if (!exe) throw new Error('本机找不到 Chromium')
+          const { chromium } = await import('playwright-core')
+          searchBrowser = chromium.launch({ executablePath: exe, headless: true })
+        }
+        return searchBrowser
+      }
+
+      server.middlewares.use('/search', async (req, res) => {
+        const send = (code: number, body: unknown) => {
+          res.statusCode = code
+          res.setHeader('content-type', 'application/json; charset=utf-8')
+          res.end(JSON.stringify(body))
+        }
+        let q = ''
+        try {
+          q = new URL(req.url ?? '', 'http://x').searchParams.get('q') ?? ''
+        } catch {
+          /* ignore */
+        }
+        if (!q.trim()) return send(400, { error: '需要 q 参数' })
+
+        try {
+          const browser = await getSearchBrowser()
+          const page = await browser.newPage({
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36',
+            locale: 'zh-CN',
+          })
+          const raw: { title: string; url: string; snippet: string }[] = []
+          try {
+            await page.goto(
+              'https://www.baidu.com/s?wd=' + encodeURIComponent(q.trim()),
+              { waitUntil: 'domcontentloaded', timeout: 25000 },
+            )
+            /* 百度是 JS 渲染：等"至少 3 条结果"出现，别用固定 sleep
+               （否则会拿到 title=loading 的空页，表现为"搜不到东西"） */
+            await page
+              .waitForFunction(
+                () => document.querySelectorAll('h3 a').length >= 3,
+                { timeout: 12000 },
+              )
+              .catch(() => {})
+            await page.waitForTimeout(300)
+            const items = await page.evaluate(() => {
+              const out: { title: string; url: string; snippet: string }[] = []
+              for (const h of Array.from(document.querySelectorAll('h3'))) {
+                const a = h.querySelector('a') as HTMLAnchorElement | null
+                if (!a || !a.href) continue
+                const box = h.closest('.result, .c-container') as HTMLElement | null
+                const sn = box?.querySelector('.c-abstract, .content-right_1THTn, p')
+                out.push({
+                  title: (a.textContent ?? '').trim().slice(0, 120),
+                  url: a.href,
+                  snippet: (sn?.textContent ?? '').trim().slice(0, 200),
+                })
+                if (out.length >= 8) break
+              }
+              return out
+            })
+            raw.push(...items)
+          } finally {
+            await page.close().catch(() => {})
+          }
+
+          /* 百度给的是跳转链接：把前 5 条在浏览器里打开，取真实地址 */
+          const results = await Promise.all(
+            raw.slice(0, 5).map(async (r) => {
+              if (!/baidu\.com\/baidu\.php|baidu\.com\/link/.test(r.url)) return r
+              const t = await browser.newPage().catch(() => null)
+              if (!t) return r
+              try {
+                await t.goto(r.url, { waitUntil: 'domcontentloaded', timeout: 12000 })
+                await t.waitForTimeout(400)
+                const real = t.url()
+                return /baidu\.com/.test(real) ? r : { ...r, url: real }
+              } catch {
+                return r
+              } finally {
+                await t.close().catch(() => {})
+              }
+            }),
+          )
+
+          let final = results.concat(raw.slice(5))
+          if (final.length < 2) {
+            /* 百度没给结果 → 换搜狗再试一次（实测对技术类长查询更稳） */
+            const t = await browser.newPage({
+              userAgent:
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36',
+              locale: 'zh-CN',
+            })
+            try {
+              await t.goto(
+                'https://www.sogou.com/web?query=' +
+                  encodeURIComponent(q.trim()),
+                { waitUntil: 'domcontentloaded', timeout: 20000 },
+              )
+              await t
+                .waitForFunction(
+                  () => document.querySelectorAll('h3 a').length >= 3,
+                  { timeout: 10000 },
+                )
+                .catch(() => {})
+              const alt = await t.evaluate(() => {
+                const out: { title: string; url: string; snippet: string }[] = []
+                for (const h of Array.from(document.querySelectorAll('h3'))) {
+                  const a = h.querySelector('a') as HTMLAnchorElement | null
+                  if (!a) continue
+                  const href = a.getAttribute('href') ?? ''
+                  out.push({
+                    title: (a.textContent ?? '').trim().slice(0, 120),
+                    /* 搜狗的相对跳转补全成绝对地址 */
+                    url: href.startsWith('/link')
+                      ? 'https://www.sogou.com' + href
+                      : href,
+                    snippet: (h.parentElement?.textContent ?? '')
+                      .replace((a.textContent ?? '').trim(), '')
+                      .trim()
+                      .slice(0, 200),
+                  })
+                  if (out.length >= 8) break
+                }
+                return out
+              })
+              if (alt.length) final = alt
+            } catch {
+              /* ignore */
+            } finally {
+              await t.close().catch(() => {})
+            }
+          }
+          send(200, { query: q.trim(), results: final })
+        } catch (err) {
+          send(502, { error: (err as Error).message })
+        }
+      })
+
       /* 正文提取：Mozilla Readability 抽一遍，返回干净的 HTML。
          这是卡片默认的"阅读模式"——没有 cookie 横幅、没有广告、可被 AI 读。 */
       server.middlewares.use('/article', async (req, res) => {
