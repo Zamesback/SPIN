@@ -89,43 +89,58 @@ function PdfPage({
             page.render({ canvasContext: ctx, viewport: vp } as never).promise,
           )
         }
-        /* 文本层：让字能选中、能复制、能被 AI 读。
-           canvas 负责"看起来像 PDF"，文本层负责"能用"。 */
-        if (!cancelled) {
-          try {
-            const pdfjs = await import('pdfjs-dist')
-            const cssVp = page.getViewport({ scale: width / base.width })
-            let layer = host.querySelector('.textLayer') as HTMLElement | null
-            if (!layer) {
-              layer = document.createElement('div')
-              layer.className = 'textLayer'
-              host.appendChild(layer)
-            }
-            layer.innerHTML = ''
-            const TextLayer = (
-              pdfjs as unknown as {
-                TextLayer: new (o: {
-                  textContentSource: unknown
-                  container: HTMLElement
-                  viewport: unknown
-                }) => { render: () => Promise<void> }
-              }
-            ).TextLayer
-            if (TextLayer) {
-              const tl = new TextLayer({
-                textContentSource: page.streamTextContent(),
-                container: layer,
-                viewport: cssVp,
-              })
-              await tl.render()
-            }
-          } catch {
-            /* 没有文本层不影响看图 */
-          }
-        }
         if (!cancelled) setDone(true)
       } catch {
         /* 单页失败不拖垮整份文档 */
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [visible, doc, n, width])
+
+  /* 文本层单独一个 effect：和 canvas 分开，免得互相清空造成"有时能选有时不能" */
+  useEffect(() => {
+    if (!visible) return
+    const host = slotRef.current
+    if (!host) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const page = await doc.getPage(n)
+        if (cancelled) return
+        const base = page.getViewport({ scale: 1 })
+        const cssVp = page.getViewport({ scale: width / base.width })
+        const pdfjs = await import('pdfjs-dist')
+        const TextLayer = (
+          pdfjs as unknown as {
+            TextLayer?: new (o: {
+              textContentSource: unknown
+              container: HTMLElement
+              viewport: unknown
+            }) => { render: () => Promise<void> }
+          }
+        ).TextLayer
+        if (!TextLayer) return
+        let layer = host.querySelector('.textLayer') as HTMLElement | null
+        if (!layer) {
+          layer = document.createElement('div')
+          layer.className = 'textLayer'
+          host.appendChild(layer)
+        }
+        layer.innerHTML = ''
+        layer.style.setProperty('--scale-factor', String(cssVp.scale))
+        layer.style.setProperty('--total-scale-factor', String(cssVp.scale))
+        layer.style.width = Math.round(cssVp.width) + 'px'
+        layer.style.height = Math.round(cssVp.height) + 'px'
+        const tl = new TextLayer({
+          textContentSource: page.streamTextContent(),
+          container: layer,
+          viewport: cssVp,
+        })
+        await tl.render()
+      } catch {
+        /* 没有文本层不影响看图 */
       }
     })()
     return () => {

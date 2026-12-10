@@ -7542,3 +7542,12 @@ html.is-app .topbar .topright {
   cursor: default;
   user-select: none;
 }
+
+/* 标注模式下：PDF 文本层要能划选 */
+.pdf-slot .textLayer {
+  user-select: text;
+}
+
+.pdf-slot .textLayer ::selection {
+  background: rgba(240, 180, 40, 0.45);
+}
