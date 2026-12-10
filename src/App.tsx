@@ -381,10 +381,18 @@ export default function App() {
   const deleteBoard = useCallback((id: string) => {
     const b = boards.find((x) => x.id === id)
     if (!b) return
+    const owned = library.filter((e) => e.boardId === b.id)
     if (
-      !window.confirm(`删除「${b.title}」？板上的证据不会被删，只是这块板没了。`)
+      !window.confirm(
+        `删除「${b.title}」？\n\n这块板的 ${owned.length} 份素材会一起删掉（含原件）。\n` +
+          '素材现在是跟着板走的，删了就找不回来了。',
+      )
     )
       return
+    if (owned.length) {
+      for (const e of owned) if (e.asset.hash) void deleteAsset(e.asset.hash)
+      setLibrary((lib) => lib.filter((e) => e.boardId !== b.id))
+    }
     const left = boards.filter((x) => x.id !== id)
     setBoards(left)
     const stillHere = left.some((x) => x.id === currentIdRef.current)
@@ -905,6 +913,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, board?.id, camera.x, camera.y])
 
+  /* 老数据迁移：素材以前是全局的，现在必须属于某块板。
+     没有 boardId 的，归到当前板（没有就第一块）。*/
+  useEffect(() => {
+    const bid = currentId ?? boards[0]?.id
+    if (!bid) return
+    setLibrary((lib) => {
+      if (!lib.some((e) => !e.boardId)) return lib
+      return lib.map((e) => (e.boardId ? e : { ...e, boardId: bid }))
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId, boards.length])
+
   /* 切板即复位：开着某张纸，不该带进别的板 */
   useEffect(() => {
     setFocusPin(null)
@@ -1092,13 +1112,40 @@ export default function App() {
       setToast('正在读取文件…')
       const { added, skipped, errors } = await evidenceFromFiles(files)
       void mirrorToDisk(files)
-      if (added.length) {
+
+      /* 素材跟着板走：没有板就先建一块（等于"导入即新建项目"） */
+      let targetBoard = board
+      if (added.length && !targetBoard) {
+        const nb: Board = {
+          id: 'b-' + Math.random().toString(36).slice(2, 10),
+          title: added[0].source.title.slice(0, 18) || '新板',
+          template: 'blank',
+          pins: [],
+          relations: [],
+          tray: [],
+          tracks: [],
+          chalk: [],
+          chalkText: [],
+          chalkShapes: [],
+          annotations: [],
+          summary: [],
+          camera: { x: 0, y: 0, z: 0.9 },
+        }
+        setBoards((bs) => [...bs, nb])
+        setCurrentId(nb.id)
+        setView('board')
+        targetBoard = nb
+      }
+      const bid = targetBoard?.id
+      const stamped = bid ? added.map((e) => ({ ...e, boardId: bid })) : added
+
+      if (stamped.length) {
         setLibrary((lib) => {
           const map = new Map(lib.map((e) => [e.id, e]))
-          for (const a of added) map.set(a.id, a)
+          for (const a of stamped) map.set(a.id, a)
           return [...map.values()]
         })
-        setSelected((prev) => new Set([...prev, ...added.map((a) => a.id)]))
+        setSelected((prev) => new Set([...prev, ...stamped.map((a) => a.id)]))
         /* 新收进来的东西直接进当前这块板的料槽（料槽是每块板自己的） */
         if (board) {
           commit((b) => {
@@ -2336,16 +2383,6 @@ export default function App() {
           >
             板
           </button>
-          <button
-            className={'tab' + (view === 'inbox' ? ' on' : '')}
-            onClick={() => {
-              setView('inbox')
-              setFocusPin(null)
-              setPlaying(null)
-            }}
-          >
-            收件箱
-          </button>
         </nav>
         <div className="topright">
           {board && (
@@ -2531,6 +2568,7 @@ export default function App() {
             onUpdateDocHtml={updateDocHtml}
             onSetBoardSummary={setBoardSummary}
                     onSetNoteFont={setNoteFont}
+                    onIngest={(files) => void ingestFiles(files)}
             boardAiBusy={boardAiBusy}
             boardAiErr={boardAiErr}
             chalkFont={chalkFont}

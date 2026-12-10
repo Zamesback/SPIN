@@ -38,6 +38,8 @@ export interface EvidenceSource {
 }
 
 export interface Evidence {
+  /** 这份素材属于哪块板（一块板 = 一个包；不填 = 老数据，迁移时补） */
+  boardId?: string
   id: string
   kind: EvidenceKind
   asset: EvidenceAsset

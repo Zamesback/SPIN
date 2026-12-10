@@ -7585,3 +7585,27 @@ html.is-app .topbar .topright {
   cursor: pointer;
   vertical-align: middle;
 }
+
+/* 板的右上角：唯一导入入口 */
+.board-import {
+  position: absolute;
+  top: calc(var(--mb, 0px) + 14px);
+  right: 18px;
+  z-index: 1210;
+}
+
+.bi-main {
+  border: 1px solid rgba(240, 180, 40, 0.55);
+  background: rgba(240, 180, 40, 0.16);
+  color: #f3d79b;
+  font-size: 12px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.bi-main:hover {
+  background: rgba(240, 180, 40, 0.3);
+  color: #fff2d2;
+}

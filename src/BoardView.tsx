@@ -94,6 +94,8 @@ type Props = {
   /** 从材料库往料槽里挑（打开选择器） */
   onPickForTray: () => void
   onIngestUrl: (url: string) => Promise<boolean>
+  /** 板的右上角「导入文件」 */
+  onIngest: (files: File[]) => void
   urlError: string | null
   onAddAnnotation: (
     pinId: string,
@@ -200,6 +202,7 @@ export default function BoardView({
   onDeleteEvidence,
   onPickForTray,
   onIngestUrl,
+  onIngest,
   urlError,
   onAddAnnotation,
   onRemoveAnnotation,
@@ -1798,6 +1801,31 @@ export default function BoardView({
           </>
         )}
       </div>
+
+      {/* 板的右上角：唯一的导入入口（素材跟着板走，不再有收件箱） */}
+      {!playing && (
+        <div className="board-import">
+          <button
+            className="bi-main"
+            onClick={() => fileRef.current?.click()}
+            title="把文件导入这块板"
+          >
+            ＋ 导入文件
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept=".pdf,.md,.markdown,.txt,.docx,.pptx,.html,.htm,.png,.jpg,.jpeg,.gif,.webp,.avif,.svg"
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? [])
+              if (files.length) void onIngest(files)
+              e.target.value = ''
+            }}
+          />
+        </div>
+      )}
 
       <div className={'zoombar' + (playing ? ' is-hidden' : '')}>
         <button onClick={() => zoomBy(0.8)} title="缩小">
