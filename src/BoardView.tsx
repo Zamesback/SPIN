@@ -96,6 +96,8 @@ type Props = {
   onIngestUrl: (url: string) => Promise<boolean>
   /** 板的右上角「导入文件」 */
   onIngest: (files: File[]) => void
+  /** 从 Obsidian 库导入 */
+  onOpenVault?: () => void
   urlError: string | null
   onAddAnnotation: (
     pinId: string,
@@ -203,6 +205,7 @@ export default function BoardView({
   onPickForTray,
   onIngestUrl,
   onIngest,
+  onOpenVault,
   urlError,
   onAddAnnotation,
   onRemoveAnnotation,
@@ -422,6 +425,7 @@ export default function BoardView({
   const [annoColor, setAnnoColor] = useState<AnnotationColor>('amber')
   const bmRef = useRef<HTMLAnchorElement | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const [importMenu, setImportMenu] = useState(false)
 
   /* 用 ref 直接写 href，避免 React 对 javascript: URL 报警 */
   useEffect(() => {
@@ -1374,6 +1378,7 @@ export default function BoardView({
                       onClose: () => onFocus(null),
                       onRemove: () => {
                         onRemovePin(p.id)
+                        setChuteOpen(true)
                         onFocus(null)
                       },
                       title: e.source.domain
@@ -1807,11 +1812,49 @@ export default function BoardView({
         <div className="board-import">
           <button
             className="bi-main"
-            onClick={() => fileRef.current?.click()}
-            title="把文件导入这块板"
+            onClick={() => setImportMenu((v) => !v)}
+            title="把东西导入这块板"
           >
             ＋ 导入文件
           </button>
+          {importMenu && (
+            <>
+              <div
+                className="bi-veil"
+                onClick={() => setImportMenu(false)}
+              />
+              <div className="bi-menu">
+                <button onClick={() => { setImportMenu(false); fileRef.current?.click() }}>
+                  📄 电脑上的文件…
+                </button>
+                <button
+                  onClick={() => {
+                    setImportMenu(false)
+                    const u = window.prompt('粘贴网址（只存链接，正文请在浏览器里看）')
+                    if (u) void onIngestUrl(u)
+                  }}
+                >
+                  🔗 存一个网址…
+                </button>
+                <button
+                  onClick={() => {
+                    setImportMenu(false)
+                    onOpenVault?.()
+                  }}
+                >
+                  🗂 从 Obsidian 库导入…
+                </button>
+                <a
+                  className="bi-bookmark"
+                  href={bookmarklet}
+                  onClick={() => setImportMenu(false)}
+                  title="拖到书签栏，以后在任意网页点一下就能收进来"
+                >
+                  🔖 拖我到书签栏
+                </a>
+              </div>
+            </>
+          )}
           <input
             ref={fileRef}
             type="file"

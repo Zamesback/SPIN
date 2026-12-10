@@ -7611,3 +7611,45 @@ html.is-app .topbar .topright {
   background: rgba(240, 180, 40, 0.3);
   color: #fff2d2;
 }
+
+/* 导入下拉菜单 */
+.bi-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 1209;
+}
+
+.bi-menu {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 1211;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(24, 34, 30, 0.96);
+  border: 1px solid rgba(240, 180, 40, 0.28);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+}
+
+.bi-menu button,
+.bi-menu a {
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(238, 233, 220, 0.9);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.bi-menu button:hover,
+.bi-menu a:hover {
+  background: rgba(240, 180, 40, 0.16);
+  color: #f6e7c4;
+}

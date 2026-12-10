@@ -2569,6 +2569,7 @@ export default function App() {
             onSetBoardSummary={setBoardSummary}
                     onSetNoteFont={setNoteFont}
                     onIngest={(files) => void ingestFiles(files)}
+                    onOpenVault={() => void openVault()}
             boardAiBusy={boardAiBusy}
             boardAiErr={boardAiErr}
             chalkFont={chalkFont}
