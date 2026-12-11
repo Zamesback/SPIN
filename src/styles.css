@@ -7597,9 +7597,9 @@ html.is-app .topbar .topright {
 }
 
 .bi-main {
-  border: 1px solid rgba(240, 180, 40, 0.55);
-  background: rgba(240, 180, 40, 0.16);
-  color: #f3d79b;
+  border: 1px solid #d9a34a;
+  background: #e8b45a;
+  color: #33260f;
   font-size: 12px;
   padding: 6px 14px;
   border-radius: 8px;
@@ -7608,8 +7608,8 @@ html.is-app .topbar .topright {
 }
 
 .bi-main:hover {
-  background: rgba(240, 180, 40, 0.3);
-  color: #fff2d2;
+  background: #f0c46a;
+  color: #241a09;
 }
 
 /* 导入下拉菜单 */

@@ -7,6 +7,15 @@ import { toggleFullscreen, useIsFullscreen } from './fullscreen'
 import { layoutByRelations } from './layout'
 import VaultPicker from './VaultPicker'
 import {
+  canUseLibrary,
+  listBoardDir,
+  loadLibrary,
+  pickLibrary,
+  removeBoardDir,
+  renameBoardDir,
+  writeToBoardDir,
+} from './library'
+import {
   canUseVault,
   frontmatterOf,
   listNotes,
@@ -194,6 +203,27 @@ export default function App() {
   const [dropping, setDropping] = useState(false)
   /* BoardView 在 dragOver 时把落点的世界坐标写进来，drop 时用它钉卡 */
   const dropWorldRef = useRef<{ x: number; y: number } | null>(null)
+
+  /* ---------------------------- Spin 库目录 ---------------------------- */
+  const [libName, setLibName] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!canUseLibrary()) return
+    void loadLibrary().then((v) => v && setLibName(v.name))
+  }, [])
+
+  const chooseLibrary = useCallback(async () => {
+    try {
+      const v = await pickLibrary()
+      if (!v) return
+      setLibName(v.name)
+      setToast(`库目录已设为「${v.name}」`)
+    } catch (err) {
+      setToast('设置失败：' + (err as Error).message)
+    }
+  }, [])
+
+
   const [aiOpen, setAiOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const isFull = useIsFullscreen()
@@ -372,11 +402,19 @@ export default function App() {
     addAndGoToBoard(emptyBoard('新的板'))
   }, [addAndGoToBoard])
 
-  const renameBoard = useCallback((id: string, title: string) => {
-    const t = title.trim()
-    if (!t) return
-    setBoards((bs) => bs.map((x) => (x.id === id ? { ...x, title: t } : x)))
-  }, [])
+  const renameBoard = useCallback(
+    (id: string, title: string) => {
+      const t = title.trim()
+      if (!t) return
+      const old = boards.find((x) => x.id === id)
+      setBoards((bs) => bs.map((x) => (x.id === id ? { ...x, title: t } : x)))
+      /* 目录跟着改名（不在库模式 / 改名失败都不影响用） */
+      if (libName && old && old.title !== t) {
+        void renameBoardDir(old.title, t)
+      }
+    },
+    [boards, libName],
+  )
 
   const deleteBoard = useCallback((id: string) => {
     const b = boards.find((x) => x.id === id)
@@ -389,6 +427,7 @@ export default function App() {
       )
     )
       return
+    if (libName) void removeBoardDir(b.title)
     if (owned.length) {
       for (const e of owned) if (e.asset.hash) void deleteAsset(e.asset.hash)
       setLibrary((lib) => lib.filter((e) => e.boardId !== b.id))
@@ -1136,6 +1175,13 @@ export default function App() {
         setView('board')
         targetBoard = nb
       }
+      /* 有库目录：把原文件写进 <库>/<板名>/，访达里就能看到 */
+      if (libName && targetBoard) {
+        const title = targetBoard.title
+        for (const f of Array.from(files)) {
+          void writeToBoardDir(title, f.name, f)
+        }
+      }
       const bid = targetBoard?.id
       const stamped = bid ? added.map((e) => ({ ...e, boardId: bid })) : added
 
@@ -1185,8 +1231,44 @@ export default function App() {
         setToast('不支持的格式：' + skipped.slice(0, 3).join('、'))
       }
     },
-    [board],
+    [board, libName],
   )
+
+  /** 刷新库目录：把「这块板」目录里还没导入的文件收进来 */
+  const refreshLibrary = useCallback(async () => {
+    if (!board) return
+    if (!libName) {
+      setToast('还没有设置库目录')
+      return
+    }
+    const entries = await listBoardDir(board.title)
+    if (!entries.length) {
+      setToast(`「${board.title}」目录里没有文件`)
+      return
+    }
+    const known = new Set(
+      library
+        .filter((e) => e.boardId === board.id)
+        .map((e) => `${e.source.title}|${e.asset.bytes}`),
+    )
+    const fresh: File[] = []
+    for (const it of entries) {
+      const key = `${it.name.replace(/\.[^.]+$/, '')}|${it.size}`
+      if (known.has(key)) continue
+      try {
+        fresh.push(await it.handle.getFile())
+      } catch {
+        /* 读不到就跳过 */
+      }
+    }
+    if (!fresh.length) {
+      setToast('库里没有新文件')
+      return
+    }
+    await ingestFiles(fresh)
+    setToast(`从库目录收进 ${fresh.length} 个文件`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board, library, libName, ingestFiles])
 
   /* ---------------------------- 抓取 ---------------------------- */
 
@@ -2429,13 +2511,7 @@ export default function App() {
                   <button onClick={() => fileInput.current?.click()}>
                     导入 .spinboard…
                   </button>
-                  {canUseVault() && (
-                    <button onClick={() => void openVault()} disabled={vaultBusy}>
-                      {vaultName
-                        ? `从 Obsidian 库导入（${vaultName}）…`
-                        : '连接 Obsidian 库…'}
-                    </button>
-                  )}
+                  {/* Obsidian 导入已收进板右上角的「＋ 导入文件」，这里不再重复 */}
                   <span className="fm-sep" />
                   <button onClick={doExportWorkspace}>
                     备份整个工作区 .spinwork
@@ -2570,6 +2646,9 @@ export default function App() {
                     onSetNoteFont={setNoteFont}
                     onIngest={(files) => void ingestFiles(files)}
                     onOpenVault={() => void openVault()}
+                    libName={libName}
+                    onChooseLibrary={() => void chooseLibrary()}
+                    onRefreshLibrary={() => void refreshLibrary()}
             boardAiBusy={boardAiBusy}
             boardAiErr={boardAiErr}
             chalkFont={chalkFont}

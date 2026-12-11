@@ -98,6 +98,10 @@ type Props = {
   onIngest: (files: File[]) => void
   /** 从 Obsidian 库导入 */
   onOpenVault?: () => void
+  /** Spin 库目录（每块板一个子目录） */
+  libName: string | null
+  onChooseLibrary: () => void
+  onRefreshLibrary: () => void
   urlError: string | null
   onAddAnnotation: (
     pinId: string,
@@ -206,6 +210,9 @@ export default function BoardView({
   onIngestUrl,
   onIngest,
   onOpenVault,
+  libName,
+  onChooseLibrary,
+  onRefreshLibrary,
   urlError,
   onAddAnnotation,
   onRemoveAnnotation,
@@ -1843,6 +1850,13 @@ export default function BoardView({
                   }}
                 >
                   🗂 从 Obsidian 库导入…
+                </button>
+                <button onClick={() => { setImportMenu(false); onRefreshLibrary() }}>
+                  🔄 刷新库目录
+                  {libName ? '' : '（未设置）'}
+                </button>
+                <button onClick={() => { setImportMenu(false); onChooseLibrary() }}>
+                  📁 {libName ? `库目录：${libName}` : '设置 Spin 库目录…'}
                 </button>
                 <a
                   className="bi-bookmark"
