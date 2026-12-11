@@ -100,6 +100,9 @@ type Props = {
   onOpenVault?: () => void
   /** Spin 库目录（每块板一个子目录） */
   libName: string | null
+  /** 导入时是否往库目录写副本（默认关） */
+  libCopy: boolean
+  onToggleLibCopy: () => void
   onChooseLibrary: () => void
   onRefreshLibrary: () => void
   urlError: string | null
@@ -211,6 +214,8 @@ export default function BoardView({
   onIngest,
   onOpenVault,
   libName,
+  libCopy,
+  onToggleLibCopy,
   onChooseLibrary,
   onRefreshLibrary,
   urlError,
@@ -1854,6 +1859,14 @@ export default function BoardView({
                 <button onClick={() => { setImportMenu(false); onRefreshLibrary() }}>
                   🔄 刷新库目录
                   {libName ? '' : '（未设置）'}
+                </button>
+                <button
+                  onClick={() => {
+                    setImportMenu(false)
+                    onToggleLibCopy()
+                  }}
+                >
+                  {libCopy ? '📥 复制到库目录：开' : '📥 复制到库目录：关'}
                 </button>
                 <button onClick={() => { setImportMenu(false); onChooseLibrary() }}>
                   📁 {libName ? `库目录：${libName}` : '设置 Spin 库目录…'}

@@ -206,6 +206,26 @@ export default function App() {
 
   /* ---------------------------- Spin 库目录 ---------------------------- */
   const [libName, setLibName] = useState<string | null>(null)
+  /* 导入时是否往库目录再写一份副本。默认关 —— 只留浏览器里那一份。 */
+  const [libCopy, setLibCopy] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('spin.lib.copy') === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleLibCopy = useCallback(() => {
+    setLibCopy((v) => {
+      const next = !v
+      try {
+        localStorage.setItem('spin.lib.copy', next ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+      setToast(next ? '导入时会复制一份到库目录' : '导入时不再复制（只存浏览器里）')
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     if (!canUseLibrary()) return
@@ -1175,8 +1195,8 @@ export default function App() {
         setView('board')
         targetBoard = nb
       }
-      /* 有库目录：把原文件写进 <库>/<板名>/，访达里就能看到 */
-      if (libName && targetBoard) {
+      /* 有库目录 **且开了开关**：把原文件写进 <库>/<板名>/ */
+      if (libName && libCopy && targetBoard) {
         const title = targetBoard.title
         for (const f of Array.from(files)) {
           void writeToBoardDir(title, f.name, f)
@@ -2647,6 +2667,8 @@ export default function App() {
                     onIngest={(files) => void ingestFiles(files)}
                     onOpenVault={() => void openVault()}
                     libName={libName}
+                    libCopy={libCopy}
+                    onToggleLibCopy={() => toggleLibCopy()}
                     onChooseLibrary={() => void chooseLibrary()}
                     onRefreshLibrary={() => void refreshLibrary()}
             boardAiBusy={boardAiBusy}
