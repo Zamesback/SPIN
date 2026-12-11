@@ -105,6 +105,11 @@ type Props = {
   onToggleLibCopy: () => void
   onChooseLibrary: () => void
   onRefreshLibrary: () => void
+  /** 项目级：导出 / 备份 / 导入 */
+  onExportBoard: () => void
+  onBackupWorkspace: () => void
+  onImportBoardFile: () => void
+  onImportWorkFile: () => void
   urlError: string | null
   onAddAnnotation: (
     pinId: string,
@@ -218,6 +223,10 @@ export default function BoardView({
   onToggleLibCopy,
   onChooseLibrary,
   onRefreshLibrary,
+  onExportBoard,
+  onBackupWorkspace,
+  onImportBoardFile,
+  onImportWorkFile,
   urlError,
   onAddAnnotation,
   onRemoveAnnotation,
@@ -1871,14 +1880,20 @@ export default function BoardView({
                 <button onClick={() => { setImportMenu(false); onChooseLibrary() }}>
                   📁 {libName ? `库目录：${libName}` : '设置 Spin 库目录…'}
                 </button>
-                <a
-                  className="bi-bookmark"
-                  href={bookmarklet}
-                  onClick={() => setImportMenu(false)}
-                  title="拖到书签栏，以后在任意网页点一下就能收进来"
-                >
-                  🔖 拖我到书签栏
-                </a>
+                <span className="bi-sep" />
+                <button onClick={() => { setImportMenu(false); onExportBoard() }}>
+                  📤 导出这块板 .spinboard
+                </button>
+                <button onClick={() => { setImportMenu(false); onImportBoardFile() }}>
+                  📥 导入 .spinboard…
+                </button>
+                <span className="bi-sep" />
+                <button onClick={() => { setImportMenu(false); onBackupWorkspace() }}>
+                  💾 备份整个工作区 .spinwork
+                </button>
+                <button onClick={() => { setImportMenu(false); onImportWorkFile() }}>
+                  📥 导入工作区（合并）…
+                </button>
               </div>
             </>
           )}

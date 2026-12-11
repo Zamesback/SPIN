@@ -7653,3 +7653,9 @@ html.is-app .topbar .topright {
   background: rgba(240, 180, 40, 0.16);
   color: #f6e7c4;
 }
+
+.bi-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background: rgba(240, 180, 40, 0.22);
+}

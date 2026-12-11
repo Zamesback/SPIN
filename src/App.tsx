@@ -2499,51 +2499,6 @@ export default function App() {
               {saveError ? '空间不足' : saving ? '保存中' : '已保存'}
             </span>
           )}
-          <div className="file-wrap">
-            <button
-              className={'btn ghost tiny' + (aiOn ? ' ai-on' : '')}
-              onClick={() => setAiOn(!aiOn)}
-              title={aiOn ? 'AI 开启中 —— 点一下关掉' : 'AI 已关闭 —— 点一下开启'}
-            >
-              {aiOn ? '◆ AI 开' : '◇ AI 关'}
-            </button>
-            <button
-              className="btn ghost tiny ai-cfg"
-              onClick={() => setAiOpen(true)}
-              title="配置 AI"
-            >
-              ⚙
-            </button>
-          </div>
-          <div className="file-wrap">
-            <button
-              className={'btn ghost tiny' + (fileMenu ? ' on' : '')}
-              onClick={() => setFileMenu((v) => !v)}
-            >
-              文件 ▾
-            </button>
-            {fileMenu && (
-              <>
-                <div className="file-menu">
-                  <button onClick={doExport} disabled={!board}>
-                    导出这块板 .spinboard
-                  </button>
-                  <button onClick={() => fileInput.current?.click()}>
-                    导入 .spinboard…
-                  </button>
-                  {/* Obsidian 导入已收进板右上角的「＋ 导入文件」，这里不再重复 */}
-                  <span className="fm-sep" />
-                  <button onClick={doExportWorkspace}>
-                    备份整个工作区 .spinwork
-                  </button>
-                  <button onClick={() => workInput.current?.click()}>
-                    导入工作区（合并，不覆盖）…
-                  </button>
-
-                </div>
-              </>
-            )}
-          </div>
           <input
             ref={fileInput}
             type="file"
@@ -2668,6 +2623,10 @@ export default function App() {
                     onOpenVault={() => void openVault()}
                     libName={libName}
                     libCopy={libCopy}
+                    onExportBoard={() => void doExport()}
+                    onBackupWorkspace={() => void doExportWorkspace()}
+                    onImportBoardFile={() => fileInput.current?.click()}
+                    onImportWorkFile={() => workInput.current?.click()}
                     onToggleLibCopy={() => toggleLibCopy()}
                     onChooseLibrary={() => void chooseLibrary()}
                     onRefreshLibrary={() => void refreshLibrary()}
