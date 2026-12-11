@@ -234,7 +234,7 @@ export interface AiChatReply {
   actions: AiAction[]
 }
 
-const CHAT_SYSTEM = `你是一个电子侦探黑板的助手。用户在整理一批材料，你可以：
+const CHAT_SYSTEM = `你是 Spin 的助手。用户在整理一批材料，你可以：
 1) 回答他的问题（用中文，简洁，直接说结论）
 2) 帮他动手：往黑板上加东西
 
