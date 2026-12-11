@@ -753,7 +753,9 @@ export default function BoardView({
         'board-root' +
         (chalking ? ' is-chalking' : '') +
         (sidebarOpen ? ' with-sb' : '') +
-        (draggingPin ? ' is-dragging-pin' : '')
+        (draggingPin ? ' is-dragging-pin' : '') +
+        /* 卡片撑满时，侧栏把手/料槽把手/导入按钮都要让开 */
+        (cardMaxed ? ' is-maxed' : '')
       }
       ref={rootRef}
       onDragOver={(e) => {

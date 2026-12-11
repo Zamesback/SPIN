@@ -7659,3 +7659,14 @@ html.is-app .topbar .topright {
   margin: 5px 6px;
   background: rgba(240, 180, 40, 0.22);
 }
+
+/* 卡片撑满全屏时：所有"框架级"控件退让，避免盖在内容上 */
+.board-root.is-maxed .sb-handle,
+.board-root.is-maxed .cside-handle,
+.board-root.is-maxed .board-import,
+.board-root.is-maxed .toolbar,
+.board-root.is-maxed .zoombar {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
