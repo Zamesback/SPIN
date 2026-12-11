@@ -81,9 +81,10 @@ export default function BoardGallery({
       {boards.length === 0 && (
         <div className="gal-empty">
           <p>还没有板。</p>
-          <button onClick={onGoInbox}>
-            去收件箱，挑些材料摊出第一块板 →
-          </button>
+          <p className="gal-empty-sub">
+            一块板 = 一个项目。新建之后，把文件拖进去或者点右上角「＋ 导入文件」。
+          </p>
+          <button onClick={onNew}>＋ 新建第一块板</button>
         </div>
       )}
 
