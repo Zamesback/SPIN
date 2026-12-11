@@ -1867,6 +1867,7 @@ export default function BoardView({
                 >
                   🗂 从 Obsidian 库导入…
                 </button>
+                <span className="bi-sep" />
                 <button onClick={() => { setImportMenu(false); onRefreshLibrary() }}>
                   🔄 刷新库目录
                   {libName ? '' : '（未设置）'}
