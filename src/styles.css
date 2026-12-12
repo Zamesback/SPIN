@@ -7683,3 +7683,80 @@ html.is-app .topbar .topright {
   min-width: 120px;
   line-height: 1.35;
 }
+
+/* ===== 手柄放大：看得见 + 点得着 =====
+   视觉尺寸放大，同时用 ::before 把命中区再往外扩 10px。
+   之前 14px 的角标在 1440 宽、缩到 42% 的板上只有 6px，几乎抓不住。 */
+
+.pin-grip,
+.pin-rotgrip,
+.ct-grip,
+.ct-rotgrip,
+.sb-grip,
+.sb-rot {
+  /* 除以镜头缩放 → 屏幕上永远这么大，缩到 40% 也抓得住 */
+  width: calc(20px / var(--camz, 1)) !important;
+  height: calc(20px / var(--camz, 1)) !important;
+}
+
+/* 命中区：视觉不变，实际可点范围 +20px */
+.pin-grip::before,
+.pin-rotgrip::before,
+.ct-grip::before,
+.ct-rotgrip::before,
+.sb-grip::before,
+.sb-rot::before {
+  content: '';
+  position: absolute;
+  inset: calc(-11px / var(--camz, 1));
+  border-radius: 50%;
+}
+
+/* 卡片：右上角旋转 */
+.pin-rotgrip {
+  right: calc(-14px / var(--camz, 1)) !important;
+  top: calc(-14px / var(--camz, 1)) !important;
+  border-width: 2px !important;
+  background: rgba(10, 15, 13, 0.95) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.pin-rotgrip::after {
+  font-size: 13px !important;
+}
+
+/* 卡片：右下角缩放 */
+.pin-grip {
+  right: calc(-4px / var(--camz, 1)) !important;
+  bottom: calc(-4px / var(--camz, 1)) !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
+}
+
+/* 悬停/聚焦时才显示，但更醒目 */
+.pin:hover .pin-grip,
+.pin:hover .pin-rotgrip,
+.pin.is-focus .pin-grip,
+.pin.is-focus .pin-rotgrip {
+  opacity: 1;
+}
+
+/* 粉笔字与形状同样处理 */
+.ct-rotgrip,
+.sb-rot {
+  right: calc(-14px / var(--camz, 1)) !important;
+  top: calc(-14px / var(--camz, 1)) !important;
+  border-width: 2px !important;
+  background: rgba(10, 15, 13, 0.95) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.ct-rotgrip::after {
+  font-size: 12px !important;
+}
+
+.ct-grip,
+.sb-grip {
+  right: calc(-5px / var(--camz, 1)) !important;
+  bottom: calc(-5px / var(--camz, 1)) !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
+}

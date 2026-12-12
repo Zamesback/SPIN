@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
+import type { CSSProperties } from 'react'
 import type { Camera } from './types'
 
 export const MIN_Z = 0.1
@@ -90,6 +91,8 @@ export default function Canvas({
         el.style.transform = `translate3d(${vp.w / 2 + offsetX - c.x * c.z}px, ${
           vp.h / 2 - c.y * c.z
         }px, 0) scale(${c.z})`
+        /* 手柄用它换算成"屏幕恒定大小"（见 styles.css 里的 / var(--camz)） */
+        el.style.setProperty('--camz', String(c.z))
       }
     },
     [vp.w, vp.h, offsetX],
@@ -196,11 +199,15 @@ export default function Canvas({
       <div
         ref={worldRef}
         className={'world' + (smooth ? ' is-smooth' : '')}
-        style={{
-          transform: `translate(${vp.w / 2 + offsetX - camera.x * camera.z}px, ${
-            vp.h / 2 - camera.y * camera.z
-          }px) scale(${camera.z})`,
-        }}
+        style={
+          {
+            transform: `translate(${vp.w / 2 + offsetX - camera.x * camera.z}px, ${
+              vp.h / 2 - camera.y * camera.z
+            }px) scale(${camera.z})`,
+            /* 手柄按这个值换算成屏幕恒定大小 */
+            ['--camz' as string]: String(camera.z),
+          } as CSSProperties
+        }
       >
         {children}
       </div>
