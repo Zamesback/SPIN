@@ -2772,7 +2772,6 @@ export default function App() {
             onIngestUrl={ingestUrl}
             urlError={urlError}
             onDeleteEvidence={deleteEvidence}
-            onPickForTray={() => setPickTrayOpen(true)}
             aiOn={aiOn}
             aiBusy={aiBusy}
             aiError={aiError}

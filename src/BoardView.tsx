@@ -92,7 +92,7 @@ type Props = {
   onPickFolder: () => void
   onDeleteEvidence: (ids: string[]) => void
   /** 从材料库往料槽里挑（打开选择器） */
-  onPickForTray: () => void
+  /** @deprecated 收件箱移除后不再需要 */
   onIngestUrl: (url: string) => Promise<boolean>
   /** 板的右上角「导入文件」 */
   onIngest: (files: File[]) => void
@@ -218,7 +218,7 @@ export default function BoardView({
   canPickFolder,
   onPickFolder,
   onDeleteEvidence,
-  onPickForTray,
+  /* onPickForTray 已废弃：收件箱没了，料槽不再"从库里挑" */
   onIngestUrl,
   onIngest,
   onOpenVault,
@@ -1496,22 +1496,17 @@ export default function BoardView({
             <header className="cside-head">
               <span className="cside-title">料槽</span>
               <span className="cside-count">{chuteItems.length}</span>
-              <button
-                className="cside-add"
-                title="从材料库挑几份放进来"
-                onClick={() => onPickForTray()}
-              >
-                ＋
-              </button>
+              {/* 「＋」以前的用途是从收件箱挑材料；现在素材跟着板走，
+                  这张「＋」只剩"通往老收件箱"的含义，已移除。 */}
             </header>
             <div className="cside-list">
               {chuteItems.length === 0 && (
                 <div className="cside-empty">
                   料槽是空的。
                   <br />
-                  点上面的 <b>＋</b> 从材料库里挑几份进来，
+                  从板上「取下」的卡片会落到这里。
                   <br />
-                  或者直接把文件拖到这里。
+                  要加新东西，用右上角的 <b>＋ 导入文件</b>。
                 </div>
               )}
               {chuteItems.map((e) => (
