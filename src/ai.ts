@@ -91,35 +91,51 @@ const SYSTEM = `你是一个证据分析助手。用户给你一份材料（可�
 async function chat(
   cfg: AiConfig,
   messages: { role: string; content: string }[],
-  timeoutMs = 45_000,
+  timeoutMs = 120_000,
 ): Promise<string> {
+  const url = cfg.baseUrl.replace(/\/$/, '') + '/chat/completions'
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${cfg.apiKey}`,
+    ...(cfg.headers ?? {}),
+  }
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
-  try {
-    const res = await fetch(cfg.baseUrl.replace(/\/$/, '') + '/chat/completions', {
+
+  const send = (extra: Record<string, unknown>) =>
+    fetch(url, {
       method: 'POST',
       signal: ctrl.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cfg.apiKey}`,
-        ...(cfg.headers ?? {}),
-      },
+      headers,
       body: JSON.stringify({
         model: cfg.model,
         temperature: 0.2,
         messages,
+        ...extra,
       }),
     })
+
+  try {
+    /* 关掉"思考"：这个模型会先吐一大段 reasoning_content 再给正文，
+       复杂的追问经常 45 秒都还没开始写正文 → 前端只看到超时。
+       网关不认识这个字段时会返回 400，那就退回普通请求。 */
+    let res = await send({ thinking: { type: 'disabled' } })
+    if (!res.ok && res.status === 400) res = await send({})
+
     if (!res.ok) {
       const body = await res.text().catch(() => '')
       throw new Error(`HTTP ${res.status} ${body.slice(0, 160)}`)
     }
     const data = await res.json()
-    const text = data?.choices?.[0]?.message?.content
-    if (typeof text !== 'string' || !text.trim()) throw new Error('返回内容为空')
-    return text.trim()
+    const msg = data?.choices?.[0]?.message
+    /* 万一只有 reasoning_content（极小 max_tokens 时会发生），也拿来用，别回空 */
+    const text = (msg?.content ?? '').trim() || (msg?.reasoning_content ?? '').trim()
+    if (!text) throw new Error('返回内容为空')
+    return text
   } catch (err) {
-    if ((err as Error).name === 'AbortError') throw new Error('超时（45 秒）')
+    if ((err as Error).name === 'AbortError') {
+      throw new Error(`超时（${Math.round(timeoutMs / 1000)} 秒）`)
+    }
     throw err
   } finally {
     clearTimeout(timer)

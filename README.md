@@ -566,6 +566,36 @@ src/
 
 ---
 
+## 2026-12-12 AI 超时没回复
+
+**症状**：问 AI，等很久，什么也没回。
+
+**实测排查**（直接打 `/ai-proxy`）：
+
+```
+响应 1.75s，但 finish_reason=length
+message.content = ""（空）
+message.reasoning_content = "We need answer in Chinese…"
+```
+
+**真因**：这个模型（`deepseek-v4.1-flash`）会先输出 **reasoning_content** 再写正文。
+复杂问题思考很久，45 秒的超时先到 → 前端只看到"超时"，正文一个字都没有。
+
+**修法**（`ai.ts` 的 `chat()`）：
+
+| 改动 | 说明 |
+|---|---|
+| 请求带 `thinking: {type:'disabled'}` | 实测 reasoning 长度 289 → **0**，耗时 4s → **2s** |
+| 网关若返回 400（不认识该字段） | 自动退回普通请求 |
+| 超时 45s → **120s** | 给长答案留余量 |
+| `content` 为空时退回 `reasoning_content` | 至少不会回空白 |
+
+实测端到端：
+```
+耗时 30s（含交互），回复：
+「AIDC 备电要扛的是 GPU 机柜的功率冲击 + 高功率密度 + 短时高倍率放电…」
+```
+
 ## 2026-12-12 Markdown 章节目录可以跳了
 
 **现象**：Markdown 里写的 `[第二章](#第二章)` 点了没反应。
