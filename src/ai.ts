@@ -236,7 +236,7 @@ export async function cardSummary(title: string, text: string): Promise<string> 
 /* ============================ 对话 + 动作 ============================ */
 
 export interface AiAction {
-  type: 'sticky' | 'link' | 'pin' | 'read' | 'search'
+  type: 'sticky' | 'note' | 'link' | 'pin' | 'read' | 'search'
   text?: string
   url?: string
   title?: string
@@ -254,9 +254,15 @@ const CHAT_SYSTEM = `你是 Spin 的助手。用户在整理一批材料，你�
 1) 回答他的问题（用中文，简洁，直接说结论）
 2) 帮他动手：往黑板上加东西
 
-你只能通过 actions 数组来动手。每个动作必须是下面四种之一：
+**只要用户是让你「动手」（贴、加、记、写、存、钉），就必须返回 actions。**
+只回一句「好的/已处理」而不给 actions，等于什么都没做，是错误行为。
+
+你只能通过 actions 数组来动手。每个动作必须是下面几种之一：
 {"type":"sticky","text":"贴纸内容","title":"可选：这张贴纸小标题"}
    普通贴纸 20 字以内；「数据缺口」清单可以多行，每行前面加「- 」
+{"type":"note","title":"笔记标题","text":"# Markdown 正文"}
+   长文笔记：一整段分析、纪要、论证放这里（可以几百字、可以多级标题和列表）。
+   用户说「写一篇」「整理成笔记」「长一点的」→ 用 note；只说「贴一句」→ 用 sticky
 {"type":"link","url":"https://…","title":"这条链接是什么"}
 {"type":"pin","evidenceId":"材料库里已有的 id"}
 {"type":"search","query":"检索词"} → 我去搜，把结果（标题+网址+摘要）给你，你再决定读哪几篇
@@ -366,6 +372,7 @@ export async function chatWithActions(
                 return (
                   x &&
                   (x.type === 'sticky' ||
+                    x.type === 'note' ||
                     x.type === 'link' ||
                     x.type === 'pin' ||
                     x.type === 'read' ||

@@ -903,7 +903,7 @@ export default function App() {
   /** 新建一张可以打字的贴纸：进库 + 立刻钉到当前视线中心 */
   /** 长文笔记：本质是一份 markdown 素材，打开就是 markdown 编辑器 */
   const createNote = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, title = '未命名笔记', body = '# 未命名笔记\n\n') => {
       const id = 'doc-' + Date.now().toString(36)
       const now = new Date().toISOString()
       const ev: Evidence = {
@@ -912,7 +912,7 @@ export default function App() {
         boardId: currentIdRef.current ?? undefined,
         asset: { ref: '', mime: 'text/markdown', bytes: 0, hash: '' },
         source: {
-          title: '未命名笔记',
+          title,
           url: undefined,
           origin: '手记',
           publishedAt: now.slice(0, 10),
@@ -921,7 +921,7 @@ export default function App() {
           fidelity: 'L1',
         },
         createdAt: now,
-        extracted: { text: '# 未命名笔记\n\n' },
+        extracted: { text: body },
       }
       setLibrary((lib) => [...lib, ev])
       const [w, h] = sizeOf('markdown')
@@ -2294,7 +2294,15 @@ export default function App() {
     async (actions: AiAction[]): Promise<string[]> => {
       const done: string[] = []
       for (const a of actions) {
-        if (a.type === 'sticky' && a.text) {
+        if (a.type === 'note' && a.text) {
+          createNote(
+            camera.x + (Math.random() - 0.5) * 200,
+            camera.y + (Math.random() - 0.5) * 140,
+            a.title || 'AI 笔记',
+            a.text.startsWith('#') ? a.text : `# ${a.title || 'AI 笔记'}\n\n${a.text}`,
+          )
+          done.push(`已加笔记：${a.title || 'AI 笔记'}`)
+        } else if (a.type === 'sticky' && a.text) {
           createSticky(
             camera.x + (Math.random() - 0.5) * 260,
             camera.y + (Math.random() - 0.5) * 180,
@@ -2316,7 +2324,7 @@ export default function App() {
       }
       return done
     },
-    [createSticky, ingestLink, library, board, addPin, camera],
+    [createSticky, createNote, ingestLink, library, board, addPin, camera],
   )
 
   const sendChat = useCallback(
