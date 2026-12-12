@@ -184,7 +184,6 @@ export default function App() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
-  const [urlError, setUrlError] = useState<string | null>(null)
   const [fileMenu, setFileMenu] = useState(false)
   const fileInput = useRef<HTMLInputElement | null>(null)
   const workInput = useRef<HTMLInputElement | null>(null)
@@ -1514,11 +1513,10 @@ export default function App() {
       if (!/^https?:\/\//i.test(url)) {
         if (/^[\w-]+(\.[\w-]+)+/.test(url)) url = 'https://' + url
         else {
-          setUrlError('这不像一个网址')
+          setToast('这不像一个网址')
           return false
         }
       }
-      setUrlError(null)
       ingestLink(url, '只记网址')
       return true
     },
@@ -2765,12 +2763,10 @@ export default function App() {
             onMoveChalkShape={moveChalkShape}
             onUpdateChalkShape={updateChalkShape}
             onStyleChalkText={styleChalkText}
-            onFiles={ingestFiles}
             diskFolder={diskFolder}
             canPickFolder={typeof window !== 'undefined' && 'showDirectoryPicker' in window}
             onPickFolder={chooseDiskFolder}
             onIngestUrl={ingestUrl}
-            urlError={urlError}
             onDeleteEvidence={deleteEvidence}
             aiOn={aiOn}
             aiBusy={aiBusy}

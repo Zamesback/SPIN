@@ -86,7 +86,7 @@ type Props = {
     id: string,
     patch: { font?: string; size?: number; weight?: number },
   ) => void
-  onFiles: (files: FileList) => void
+  /** @deprecated 用 onIngest */
   diskFolder: string | null
   canPickFolder: boolean
   onPickFolder: () => void
@@ -112,7 +112,7 @@ type Props = {
   onBackupWorkspace: () => void
   onImportBoardFile: () => void
   onImportWorkFile: () => void
-  urlError: string | null
+  /** @deprecated 不再显示 */
   onAddAnnotation: (
     pinId: string,
     a: { page: number; rects: number[][]; text?: string; color: AnnotationColor },
@@ -213,7 +213,7 @@ export default function BoardView({
   onMoveChalkShape,
   onUpdateChalkShape,
   onStyleChalkText,
-  onFiles,
+  /* onFiles 已废弃：文件导入统一走右上角 */
   diskFolder,
   canPickFolder,
   onPickFolder,
@@ -232,7 +232,7 @@ export default function BoardView({
   onBackupWorkspace,
   onImportBoardFile,
   onImportWorkFile,
-  urlError,
+  /* urlError 已废弃：网址导入在右上角菜单里 */
   onAddAnnotation,
   onRemoveAnnotation,
   aiOn,
@@ -1538,58 +1538,9 @@ export default function BoardView({
               ))}
             </div>
             <div className="cside-hint">按住拖到黑板上，松手即钉住</div>
+            {/* 导入方式已全部收进右上角「＋ 导入文件」；
+                料槽只剩两件事：拖出去上板、原件另存设置。 */}
             <div className="cside-capture">
-              <div className="cc-title">存一个网址</div>
-              <form
-                className="cc-url"
-                onSubmit={(ev) => {
-                  ev.preventDefault()
-                  const input = ev.currentTarget.elements.namedItem(
-                    'u',
-                  ) as HTMLInputElement | null
-                  if (!input?.value.trim()) return
-                  void onIngestUrl(input.value).then((ok) => {
-                    if (ok) input.value = ''
-                  })
-                }}
-              >
-                <input
-                  name="u"
-                  type="url"
-                  placeholder="https://…"
-                  spellCheck={false}
-                />
-                <button type="submit">存</button>
-              </form>
-              {urlError && <p className="cc-err">{urlError}</p>}
-              <p className="cc-note">
-                只记网址，不抓正文（浏览器有跨域限制）。
-                正文请用「打印 → 存 PDF」再拖进来。
-              </p>
-              <a
-                ref={bmRef}
-                className="cc-bm"
-                draggable
-                onClick={(e) => e.preventDefault()}
-                title="拖到浏览器书签栏"
-              >
-                🔖 拖我到书签栏
-              </a>
-              <button className="cc-file" onClick={() => fileRef.current?.click()}>
-                ＋ 电脑选文件
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                multiple
-                hidden
-                accept=".pdf,.md,.markdown,.txt,.docx,.pptx,.html,.htm,.png,.jpg,.jpeg,.gif,.webp,.avif,.svg"
-                onChange={(ev) => {
-                  const fs = ev.target.files
-                  if (fs?.length) onFiles(fs)
-                  ev.target.value = ''
-                }}
-              />
               <div className="cc-disk">
                 <span className="cc-disk-label">原件另存</span>
                 {diskFolder ? (
@@ -1604,11 +1555,6 @@ export default function BoardView({
                   <span className="cc-disk-none">此浏览器不支持</span>
                 )}
               </div>
-              <ol className="cc-steps">
-                <li>把上面这枚按钮拖进浏览器书签栏（只需一次）</li>
-                <li>打开想收的网页</li>
-                <li>点一下书签栏里的它 → 整页落进料槽</li>
-              </ol>
             </div>
           </div>
         </aside>

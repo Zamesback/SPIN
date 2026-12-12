@@ -2,6 +2,8 @@
 
 **一面会连线的电子黑板。一次录入，一路用到讲台上。**
 
+[English](README.en.md) · 中文
+
 ![Spin 黑板](docs/screens/01-board.jpg)
 
 > 把散落在 PDF、Word、网页、手记里的材料钉到一块黑板上，连线、标注、让 AI 读一遍，
@@ -38,6 +40,14 @@
 ---
 
 ## 它长什么样
+
+**一块 AIDC 备电研究的板（示例数据，可直接导入体验）**
+
+![AIDC 板全景](docs/screens/06-aidc-overview.jpg)
+
+| 稍微放大：卡片、连线、粉笔字、左上角要点 | 料槽展开：从板上取下的卡片落在这里 |
+|---|---|
+| ![放大](docs/screens/07-aidc-close.jpg) | ![料槽](docs/screens/08-aidc-tray.jpg) |
 
 | 打开一张卡：原地撑满，不是弹窗 | AI 帮你读整块板 |
 |---|---|
