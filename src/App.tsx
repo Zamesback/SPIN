@@ -296,17 +296,22 @@ export default function App() {
     setBoards((bs) => bs.map((b) => (b.id === id ? fn(b) : b)))
   }, [])
 
-  const commit = useCallback(
-    (fn: (b: Board) => Board) => {
-      const b = boards.find((x) => x.id === currentIdRef.current)
-      if (!b) return
+  const commit = useCallback((fn: (b: Board) => Board) => {
+    /* 必须在 setBoards 的回调里取"最新"的板：
+       同一个事件里连续提交两次（比如先加用户消息、再加 AI 回复），
+       用闭包里的 boards 会让第二次覆盖掉第一次。 */
+    let recorded: Board | null = null
+    setBoards((bs) => {
+      const id = currentIdRef.current
+      const b = bs.find((x) => x.id === id)
+      if (!b) return bs
       const nb = fn(b)
-      if (nb === b) return
-      record(b)
-      setBoards((bs) => bs.map((x) => (x.id === b.id ? nb : x)))
-    },
-    [boards],
-  )
+      if (nb === b) return bs
+      recorded = b
+      return bs.map((x) => (x.id === b.id ? nb : x))
+    })
+    if (recorded) record(recorded)
+  }, [])
 
   /* 对话跟着板走：读 board.chat，写回 board.chat（因此也会进 .spinwork） */
   const chatMsgs: ChatMsg[] = useMemo(
@@ -319,17 +324,22 @@ export default function App() {
   )
   const setChatMsgs = useCallback(
     (next: ChatMsg[] | ((prev: ChatMsg[]) => ChatMsg[])) => {
-      const cur = ((board?.chat ?? []) as ChatMsg[]).slice()
-      const val = typeof next === 'function' ? next(cur) : next
-      const keep = val.slice(-200)
-      commit((b) => ({ ...b, chat: keep }))
+      /* 必须在 commit 里读"当前板"的 chat：
+         一次发送里会连续 set 两次（先用户消息、后 AI 回复），
+         用闭包里的旧 board.chat 会让第二次覆盖掉第一次 → 用户的问题消失。 */
+      commit((b) => {
+        const cur = ((b.chat ?? []) as ChatMsg[]).slice()
+        const val = typeof next === 'function' ? next(cur) : next
+        return { ...b, chat: val.slice(-200) }
+      })
     },
-    [board?.chat, commit],
+    [commit],
   )
 
   /** 快接近上限时，把最老的一段对话压成要点（保留最近 20 条原文） */
   const maybeCompactChat = useCallback(async () => {
-    const all = (board?.chat ?? []) as ChatMsg[]
+    const all = ((boards.find((x) => x.id === currentIdRef.current)?.chat ??
+      []) as ChatMsg[])
     if (all.length < 60) return
     const cut = all.length - 20
     const old = all.slice(0, cut)
@@ -355,7 +365,7 @@ export default function App() {
       /* 压缩失败不影响正常聊天 */
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board?.chat, commit])
+  }, [boards, commit])
 
   /* 老数据迁移：以前是全局 spin.chat.v1，第一次打开时并进当前板 */
   useEffect(() => {
