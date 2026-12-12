@@ -352,19 +352,20 @@ function DocCard({
 
 
 /** 点锚点：在当前卡片里滚过去（不要跳顶层窗口） */
-function handleAnchorClick(ev: React.MouseEvent<HTMLDivElement>) {
+function handleAnchorClick(ev: React.MouseEvent<HTMLElement>): boolean {
   const a = (ev.target as HTMLElement).closest('a')
   const href = a?.getAttribute('href') ?? ''
-  if (!href.startsWith('#')) return
+  if (!href.startsWith('#')) return false
   ev.preventDefault()
   ev.stopPropagation()
   const id = href.slice(1)
-  if (!id) return
+  if (!id) return true
   const host = ev.currentTarget
   const target =
     host.querySelector(`[id="${CSS.escape(id)}"]`) ??
     host.querySelector(`[name="${CSS.escape(id)}"]`)
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  return true
 }
 
 function MarkdownCard({
@@ -379,31 +380,18 @@ function MarkdownCard({
   onSave?: (id: string, text: string) => void
 }) {
   const [zoom, setZoom] = useState(1)
-  const [editing, setEditing] = useState(false)
+  /** 当前正在就地编辑的段落序号（null = 全都在渲染状态） */
+  const [editIdx, setEditIdx] = useState<number | null>(null)
   const [draft, setDraft] = useState('')
+  const blockRef = useRef<HTMLTextAreaElement | null>(null)
   const source = e.extracted?.text ?? ''
-  const previewHtml = useMemo(
-    () =>
-      editing
-        ? addHeadingAnchors(sanitizeHtml(marked.parse(draft, { async: false }) as string))
-        : '',
-    [editing, draft],
-  )
+
+  /* 按空行切段：每段单独渲染，点哪段就地把那一段变成输入框。
+     合并回去时用同一组分隔符，保证不破坏原文。 */
+  const chunks = useMemo(() => source.split(/(\n[ \t]*\n+)/), [source])
   /* 没有本地文件引用（Obsidian 导入 / 纯文本证据）：直接排 HTML。
      LiveFrame 是给"有文件"的场合用的，喂它空引用只会得到一张白纸。 */
   const inline = !hashOfRef(e.asset.ref)
-  const html = useMemo(
-    () =>
-      inline
-        ? addHeadingAnchors(
-            marked.parse(
-              (e.extracted?.text ?? '').replace(/^---\n[\s\S]*?\n---\n?/, ''),
-              { async: false },
-            ) as string,
-          )
-        : '',
-    [inline, e.extracted?.text],
-  )
   const doc = useMemo(
     () =>
       markdownDocument(
@@ -413,60 +401,110 @@ function MarkdownCard({
       ),
     [e.extracted?.text, e.source.title],
   )
-  if (editing) {
-    return (
-      <div className="sheet sheet--md sheet--live is-focus">
-        <div className="mde-bar">
-          <button className="mde-save" onClick={() => {
-            onSave?.(e.id, draft)
-            setEditing(false)
-          }}>
-            保存
-          </button>
-          <button onClick={() => setEditing(false)}>取消</button>
-          <span className="mde-meta">{draft.length} 字 · Cmd+S 保存</span>
-        </div>
-        <div className="mde-panes">
-          <textarea
-            className="mde-src"
-            value={draft}
-            autoFocus
-            spellCheck={false}
-            onChange={(ev) => setDraft(ev.target.value)}
-            onPointerDown={(ev) => ev.stopPropagation()}
-            onKeyDown={(ev) => {
-              ev.stopPropagation()
-              if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 's') {
-                ev.preventDefault()
-                onSave?.(e.id, draft)
-                setEditing(false)
-              }
-              if (ev.key === 'Escape') setEditing(false)
-            }}
-          />
-          <div
-            className="read-md mde-preview"
-            onClick={handleAnchorClick}
-            dangerouslySetInnerHTML={{ __html: previewHtml }}
-          />
-        </div>
-      </div>
-    )
+  const commitChunk = (i: number, text: string) => {
+    const next = chunks.slice()
+    next[i] = text
+    onSave?.(e.id, next.join(''))
+    setEditIdx(null)
   }
+
+  /* 点卡片外面时要先提交再失焦：否则卡片被卸载，blur 根本不触发，改的内容会丢 */
+  useEffect(() => {
+    if (editIdx === null) return
+    const el = blockRef.current
+    const onDown = (ev: PointerEvent) => {
+      const t = ev.target as Node | null
+      if (el && t && el.contains(t)) return
+      const next = chunks.slice()
+      next[editIdx] = el?.value ?? draft
+      onSave?.(e.id, next.join(''))
+      setEditIdx(null)
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    return () => window.removeEventListener('pointerdown', onDown, true)
+  }, [editIdx, draft, chunks, onSave, e.id])
+
+  useEffect(() => {
+    if (editIdx === null) return
+    const el = blockRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 'px'
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [editIdx])
 
   return (
     <div className={'sheet sheet--md sheet--live' + (deep ? ' is-focus' : '')}>
       {inline ? (
         <div className="doc-body doc-body--live">
-          {!(e.extracted?.text ?? '').trim() && (
-            <p className="md-empty">空白笔记 —— 点页脚「编辑」开始写</p>
+          {!source.trim() && (
+            <p className="md-empty">空白笔记 —— 点这里开始写</p>
           )}
-          <div
-            className="read-md md-inline"
-            style={{ fontSize: 12.5 * zoom }}
-            onClick={handleAnchorClick}
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
+          <div className="read-md md-inline md-blocks" style={{ fontSize: 12.5 * zoom }}>
+            {chunks.map((c, i) => {
+              if (!c.trim()) {
+                return (
+                  <div
+                    key={i}
+                    className="md-gap"
+                    onPointerDown={(ev) => {
+                      if (deep) ev.stopPropagation()
+                    }}
+                    onClick={() => deep && setEditIdx(i)}
+                    title={deep ? '点这里插入一段' : undefined}
+                  />
+                )
+              }
+              if (editIdx === i) {
+                return (
+                  <textarea
+                    key={i}
+                    ref={blockRef}
+                    className="md-block-edit"
+                    value={draft}
+                    spellCheck={false}
+                    style={{ fontSize: 12.5 * zoom }}
+                    onChange={(ev) => {
+                      setDraft(ev.target.value)
+                      const el = ev.currentTarget
+                      el.style.height = 'auto'
+                      el.style.height = el.scrollHeight + 'px'
+                    }}
+                    onPointerDown={(ev) => ev.stopPropagation()}
+                    onKeyDown={(ev) => {
+                      ev.stopPropagation()
+                      if (ev.key === 'Escape') setEditIdx(null)
+                      if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
+                        ev.preventDefault()
+                        commitChunk(i, draft)
+                      }
+                    }}
+                    onBlur={() => commitChunk(i, draft)}
+                  />
+                )
+              }
+              return (
+                <div
+                  key={i}
+                  className={'md-block' + (deep ? ' is-editable' : '')}
+                  /* 聚焦时优先"点字改字"：别让卡片的拖拽逻辑吃掉这次点击 */
+                  onPointerDown={(ev) => {
+                    if (deep) ev.stopPropagation()
+                  }}
+                  onClick={(ev) => {
+                    if (handleAnchorClick(ev)) return
+                    if (!deep) return
+                    setDraft(c)
+                    setEditIdx(i)
+                  }}
+                  dangerouslySetInnerHTML={{
+                    __html: addHeadingAnchors(sanitizeHtml(marked.parse(c, { async: false }) as string)),
+                  }}
+                />
+              )
+            })}
+          </div>
         </div>
       ) : (
         <LiveFrame
@@ -479,19 +517,7 @@ function MarkdownCard({
       )}
       <div className="sheet-foot">
         <span>{e.source.publishedAt}</span>
-        {deep && onSave && (
-          <button
-            className="view-toggle"
-            onPointerDown={(ev) => ev.stopPropagation()}
-            onClick={(ev) => {
-              ev.stopPropagation()
-              setDraft(source)
-              setEditing(true)
-            }}
-          >
-            编辑
-          </button>
-        )}
+        {deep && onSave && <span className="md-hint">点任意段落即可改</span>}
         {deep && (
           <button
             className="view-toggle"
