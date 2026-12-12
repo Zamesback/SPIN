@@ -1896,8 +1896,14 @@ export default function BoardView({
                     onToggleLibCopy()
                   }}
                 >
-                  {libCopy ? '📥 复制到库目录：开' : '📥 复制到库目录：关'}
+                  {libCopy
+                    ? '📥 额外在库目录留副本：开'
+                    : '📥 额外在库目录留副本：关'}
                 </button>
+                <span className="bi-hint">
+                  浏览器里始终存一份（显示、搜索、AI 要用）；
+                  这个开关只管"磁盘上要不要再多一份能看到的副本"。
+                </span>
                 <button onClick={() => { setImportMenu(false); onChooseLibrary() }}>
                   📁 {libName ? `库目录：${libName}` : '设置 Spin 库目录…'}
                 </button>

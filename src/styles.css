@@ -7774,3 +7774,12 @@ html.is-app .topbar .topright {
 .tb-note {
   border-color: rgba(120, 160, 200, 0.45) !important;
 }
+
+.bi-hint {
+  display: block;
+  padding: 2px 10px 8px;
+  font-size: 10px;
+  line-height: 1.6;
+  color: rgba(233, 240, 235, 0.4);
+  max-width: 230px;
+}
