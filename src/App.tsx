@@ -1183,6 +1183,54 @@ export default function App() {
     })
   }, [library])
 
+  /* ---------------------------- 替换内容 ---------------------------- */
+  /** 原文件变了：重新解析一份，替换掉旧内容，但**不动** id/位置/连线/标注 */
+  const replaceTargetRef = useRef<string | null>(null)
+  const replaceInputRef = useRef<HTMLInputElement | null>(null)
+
+  const askReplace = useCallback((evidenceId: string) => {
+    replaceTargetRef.current = evidenceId
+    setToast('选一个新文件替换它…')
+    replaceInputRef.current?.click()
+  }, [])
+
+  const doReplace = useCallback(async (file: File) => {
+    const target = replaceTargetRef.current
+    replaceTargetRef.current = null
+    if (!target) {
+      setToast('没记住要替换哪张卡（请重新点「更新内容」）')
+      return
+    }
+    setToast('正在读取新文件…')
+    const { added, errors } = await evidenceFromFiles([file])
+    const fresh = added[0]
+    if (!fresh) {
+      setToast(errors[0] ?? '这个文件读不出来')
+      return
+    }
+    setLibrary((lib) =>
+      lib.map((e) => {
+        if (e.id !== target) return e
+        /* 旧的二进制没人用了就删掉，别占空间 */
+        if (e.asset.hash && e.asset.hash !== fresh.asset.hash) {
+          void deleteAsset(e.asset.hash)
+        }
+        return {
+          ...e,
+          kind: fresh.kind,
+          asset: fresh.asset,
+          file: fresh.file,
+          extracted: fresh.extracted,
+          captured: fresh.captured,
+          aiCard: undefined,
+          aiSummary: undefined,
+          aiNoText: false,
+        }
+      }),
+    )
+    setToast('内容已更新（位置、连线、标注都没动）')
+  }, [])
+
   /* ---------------------------- 原件另存 ---------------------------- */
 
   const [diskFolder, setDiskFolder] = useState<string | null>(null)
@@ -2562,6 +2610,17 @@ export default function App() {
             </span>
           )}
           <input
+            ref={replaceInputRef}
+            type="file"
+            data-role="replace"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void doReplace(f)
+              e.target.value = ''
+            }}
+          />
+          <input
             ref={fileInput}
             type="file"
             accept=".spinboard,application/zip"
@@ -2685,6 +2744,7 @@ export default function App() {
                     onOpenVault={() => void openVault()}
                     libName={libName}
                     libCopy={libCopy}
+                    onReplaceEvidence={askReplace}
                     onExportBoard={() => void doExport()}
                     onBackupWorkspace={() => void doExportWorkspace()}
                     onImportBoardFile={() => fileInput.current?.click()}

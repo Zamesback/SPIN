@@ -736,6 +736,8 @@ type PinProps = {
     onTab: (t: 'summary' | 'doc') => void
     onClose: () => void
     onRemove: () => void
+    /** 用新文件替换内容（原文件变了时用） */
+    onReplace?: () => void
     title: string
   }
 }
@@ -971,6 +973,15 @@ const Pin = memo(function Pin({
                   原文
                 </button>
               </div>
+            )}
+            {winbar.onReplace && (
+              <button
+                className="wb-replace"
+                onClick={winbar.onReplace}
+                title="用新文件替换内容（位置、连线、标注都不动）"
+              >
+                更新内容
+              </button>
             )}
             <button
               className="wb-remove"

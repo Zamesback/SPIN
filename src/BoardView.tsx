@@ -105,6 +105,8 @@ type Props = {
   onToggleLibCopy: () => void
   onChooseLibrary: () => void
   onRefreshLibrary: () => void
+  /** 用新文件替换某张卡的内容 */
+  onReplaceEvidence: (evidenceId: string) => void
   /** 项目级：导出 / 备份 / 导入 */
   onExportBoard: () => void
   onBackupWorkspace: () => void
@@ -223,6 +225,7 @@ export default function BoardView({
   onToggleLibCopy,
   onChooseLibrary,
   onRefreshLibrary,
+  onReplaceEvidence,
   onExportBoard,
   onBackupWorkspace,
   onImportBoardFile,
@@ -1410,6 +1413,7 @@ export default function BoardView({
                         setChuteOpen(true)
                         onFocus(null)
                       },
+                      onReplace: () => onReplaceEvidence(p.evidenceId),
                       title: e.source.domain
                         ? `${e.source.title} — ${e.source.domain}`
                         : e.source.title,
