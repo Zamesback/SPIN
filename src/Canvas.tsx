@@ -20,6 +20,11 @@ type Props = {
   locked?: boolean
   /** 左侧被面板占掉时，把画面中心右移这么多像素 */
   offsetX?: number
+  /**
+   * true = 单击空白处**不**平移画布，必须双击后再拖。
+   * 用来避免"拖贴纸"和"拖黑板"抢同一个手势。
+   */
+  panOnDoubleClick?: boolean
   children: ReactNode
 }
 
@@ -34,6 +39,7 @@ export default function Canvas({
   smooth,
   locked,
   offsetX = 0,
+  panOnDoubleClick = false,
   children,
 }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -61,6 +67,7 @@ export default function Canvas({
     cz: number
   } | null>(null)
   const [dragging, setDragging] = useState(false)
+  const lastDownRef = useRef<{ t: number; x: number; y: number } | null>(null)
 
   useEffect(() => {
     const el = hostRef.current
@@ -135,6 +142,20 @@ export default function Canvas({
     const t = e.target as HTMLElement
     if (t.closest('[data-pin]')) return
     if (e.button !== 0) return
+
+    /* 双击才拖板：第一次按下只记录，不开始平移 */
+    if (panOnDoubleClick) {
+      const now = performance.now()
+      const prev = lastDownRef.current
+      const isDouble =
+        !!prev &&
+        now - prev.t < 360 &&
+        Math.abs(e.clientX - prev.x) < 12 &&
+        Math.abs(e.clientY - prev.y) < 12
+      lastDownRef.current = { t: now, x: e.clientX, y: e.clientY }
+      if (!isDouble) return
+      lastDownRef.current = null
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = {
       id: e.pointerId,

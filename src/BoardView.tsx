@@ -936,6 +936,9 @@ export default function BoardView({
         smooth={smooth}
         locked={busy}
         offsetX={offsetX}
+        /* 黑板一律"双击才拖"：单击拖留给贴纸/粉笔字/形状，
+           两者不再抢同一个手势。 */
+        panOnDoubleClick
       >
         <div
           className="chalkboard"
