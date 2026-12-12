@@ -7832,3 +7832,35 @@ html.is-app .topbar .topright {
   font-size: 10px;
   opacity: 0.55;
 }
+
+/* ===== 笔记卡片（markdown 就地编辑）的版式修正 ===== */
+/* 之前 padding:0 + 首块 h1 的上边距被 body 裁掉 → 标题被上沿切掉一半 */
+.sheet--md .doc-body--live {
+  padding: 14px 16px 40px !important;
+  overflow: auto;
+  overflow-x: hidden;
+}
+
+.sheet--md .md-blocks > *:first-child {
+  margin-top: 0 !important;
+}
+
+.sheet--md .md-blocks h1,
+.sheet--md .md-blocks h2,
+.sheet--md .md-blocks h3 {
+  margin-top: 0.6em;
+}
+
+/* 空白处点一下就能写：给正文区一个"可写"的提示态 */
+.sheet--md .doc-body--live.is-writable {
+  cursor: text;
+}
+
+.md-block-edit::placeholder {
+  color: rgba(80, 70, 55, 0.35);
+}
+
+/* 让段落容器铺满卡片，空白处也能点到（续写） */
+.sheet--md .md-blocks {
+  min-height: calc(100% - 12px);
+}

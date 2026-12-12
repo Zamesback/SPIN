@@ -389,6 +389,8 @@ function MarkdownCard({
   /* 按空行切段：每段单独渲染，点哪段就地把那一段变成输入框。
      合并回去时用同一组分隔符，保证不破坏原文。 */
   const chunks = useMemo(() => source.split(/(\n[ \t]*\n+)/), [source])
+  /** 末尾正在新写的一段（与 chunks 无关，避免下标不同步） */
+  const [appending, setAppending] = useState(false)
   /* 没有本地文件引用（Obsidian 导入 / 纯文本证据）：直接排 HTML。
      LiveFrame 是给"有文件"的场合用的，喂它空引用只会得到一张白纸。 */
   const inline = !hashOfRef(e.asset.ref)
@@ -428,8 +430,13 @@ function MarkdownCard({
     if (editIdx === null) return
     const el = blockRef.current
     if (!el) return
-    el.style.height = 'auto'
-    el.style.height = el.scrollHeight + 'px'
+    /* 等一帧再量：刚挂载时 scrollHeight 还是 0 */
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = Math.max(el.scrollHeight, 34) + 'px'
+    }
+    fit()
+    requestAnimationFrame(fit)
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
   }, [editIdx])
@@ -437,25 +444,78 @@ function MarkdownCard({
   return (
     <div className={'sheet sheet--md sheet--live' + (deep ? ' is-focus' : '')}>
       {inline ? (
-        <div className="doc-body doc-body--live">
+        <div
+          className="doc-body doc-body--live"
+          onPointerDown={(ev) => {
+            if (deep) ev.stopPropagation()
+          }}
+          onClick={(ev) => {
+            if (!deep) return
+            const t = ev.target as HTMLElement
+            /* 只有点"空白"才续写：点到具体段落交给段落自己的逻辑 */
+            if (!(t.classList.contains('doc-body') || t.classList.contains('md-blocks'))) return
+            setDraft('')
+            setEditIdx(null)
+            setAppending(true)
+          }}
+        >
           {!source.trim() && (
             <p className="md-empty">空白笔记 —— 点这里开始写</p>
           )}
-          <div className="read-md md-inline md-blocks" style={{ fontSize: 12.5 * zoom }}>
+          <div
+            className="read-md md-inline md-blocks"
+            style={{ fontSize: 12.5 * zoom }}
+            onPointerDown={(ev) => {
+              if (deep) ev.stopPropagation()
+            }}
+            /* 点没有块的地方 = 想在末尾继续写 */
+            onClick={(ev) => {
+              if (!deep) return
+              if (!(ev.target as HTMLElement).classList.contains('md-blocks')) return
+              setDraft('')
+              setEditIdx(null)
+              setAppending(true)
+            }}
+          >
+            {appending && (
+              <textarea
+                ref={blockRef}
+                className="md-block-edit"
+                value={draft}
+                placeholder="写点什么…"
+                autoFocus
+                spellCheck={false}
+                style={{ fontSize: 12.5 * zoom }}
+                onChange={(ev) => {
+                  setDraft(ev.target.value)
+                  const el = ev.currentTarget
+                  el.style.height = 'auto'
+                  el.style.height = Math.max(el.scrollHeight, 34) + 'px'
+                }}
+                onPointerDown={(ev) => ev.stopPropagation()}
+                onKeyDown={(ev) => {
+                  ev.stopPropagation()
+                  if (ev.key === 'Escape') {
+                    setAppending(false)
+                    setDraft('')
+                  }
+                  if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
+                    ev.preventDefault()
+                    const add = draft.trim() ? source.replace(/\s+$/, '') + '\n\n' + draft : source
+                    onSave?.(e.id, add)
+                    setAppending(false)
+                    setDraft('')
+                  }
+                }}
+                onBlur={() => {
+                  const add = draft.trim() ? source.replace(/\s+$/, '') + '\n\n' + draft : source
+                  if (draft.trim()) onSave?.(e.id, add)
+                  setAppending(false)
+                  setDraft('')
+                }}
+              />
+            )}
             {chunks.map((c, i) => {
-              if (!c.trim()) {
-                return (
-                  <div
-                    key={i}
-                    className="md-gap"
-                    onPointerDown={(ev) => {
-                      if (deep) ev.stopPropagation()
-                    }}
-                    onClick={() => deep && setEditIdx(i)}
-                    title={deep ? '点这里插入一段' : undefined}
-                  />
-                )
-              }
               if (editIdx === i) {
                 return (
                   <textarea
@@ -503,6 +563,19 @@ function MarkdownCard({
                   }}
                 />
               )
+              if (!c.trim()) {
+                return (
+                  <div
+                    key={i}
+                    className="md-gap"
+                    onPointerDown={(ev) => {
+                      if (deep) ev.stopPropagation()
+                    }}
+                    onClick={() => deep && setEditIdx(i)}
+                    title={deep ? '点这里插入一段' : undefined}
+                  />
+                )
+              }
             })}
           </div>
         </div>

@@ -1,3 +1,43 @@
+# 2026-12-13 笔记展现修两处：标题被切 + 空白处写不了
+
+**① 新笔记标题被上沿切掉**
+
+`.doc-body--live` 是 `padding:0 !important`，而第一块是 `h1`（上边距 1.9em），
+上边距把标题顶出可视区。修法：
+
+```css
+.sheet--md .doc-body--live { padding: 14px 16px 40px !important; overflow:auto; }
+.sheet--md .md-blocks > *:first-child { margin-top: 0 !important; }
+```
+
+**② 点空白处没法写正文**
+
+原因是一串连锁问题：
+
+1. 卡片的 `pointerdown` 启动拖拽 → 把这次点击吃掉（`preventDefault` 会取消 click）
+   → 正文容器也要 `stopPropagation`
+2. 点空白处本来想"追加一个空段落再编辑"，但空段落走的是 `.md-gap` 分支，
+   **在 `editIdx === i` 判断之前**就 return 了 → 永远进不了编辑
+3. 就算调整了顺序，`setEditIdx(新下标)` 用的是**旧 chunks**，
+   下标越界 → 输入框渲染不出来
+
+最终改法：**不再用下标同步**，加一个独立的"末尾新段"状态：
+
+```tsx
+const [appending, setAppending] = useState(false)
+// 点空白 → appending = true → 末尾直接渲染一个 textarea
+// 失焦/Cmd+Enter → onSave(source + '\n\n' + draft) → appending = false
+```
+
+实测：
+```
+新段输入框: 1
+保存后正文: # 未命名笔记⏎⏎第一条缺口：机架功率 kW/架⏎第二条：单 BBU 的 Wh
+渲染块: 3 | 输入框: 0
+```
+
+---
+
 # 2026-12-13 笔记改成「点哪段改哪段」（不再左右分屏）
 
 **用户反馈**：填了 note，点「编辑」变成左边源码右边预览，不好用；
