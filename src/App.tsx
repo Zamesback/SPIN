@@ -902,6 +902,57 @@ export default function App() {
   )
 
   /** 新建一张可以打字的贴纸：进库 + 立刻钉到当前视线中心 */
+  /** 长文笔记：本质是一份 markdown 素材，打开就是 markdown 编辑器 */
+  const createNote = useCallback(
+    (x: number, y: number) => {
+      const id = 'doc-' + Date.now().toString(36)
+      const now = new Date().toISOString()
+      const ev: Evidence = {
+        id,
+        kind: 'markdown',
+        boardId: currentIdRef.current ?? undefined,
+        asset: { ref: '', mime: 'text/markdown', bytes: 0, hash: '' },
+        source: {
+          title: '未命名笔记',
+          url: undefined,
+          origin: '手记',
+          publishedAt: now.slice(0, 10),
+          capturedAt: now.slice(0, 19).replace('T', ' '),
+          capturedBy: 'manual',
+          fidelity: 'L1',
+        },
+        createdAt: now,
+        extracted: { text: '# 未命名笔记\n\n' },
+      }
+      setLibrary((lib) => [...lib, ev])
+      const [w, h] = sizeOf('markdown')
+      const pinId = 'pin-' + id
+      commit((b) => ({
+        ...b,
+        pins: [
+          ...b.pins,
+          {
+            id: pinId,
+            evidenceId: id,
+            placement: {
+              x: x - w / 2,
+              y: y - h / 2,
+              w,
+              h,
+              rotation: (Math.random() - 0.5) * 3,
+              z: 30 + b.pins.length,
+            },
+            roles: [],
+            viewport: {},
+          },
+        ],
+      }))
+      setFocusPin(pinId)
+      return id
+    },
+    [commit],
+  )
+
   const createSticky = useCallback(
     (x: number, y: number, body = '') => {
       const stamp = Date.now().toString(36)
@@ -2735,6 +2786,7 @@ export default function App() {
             }
             readingId={readingId}
             onCreateSticky={createSticky}
+            onCreateNote={createNote}
             onUpdateNoteText={updateNoteText}
             onUpdateDocText={updateDocText}
             onUpdateDocHtml={updateDocHtml}

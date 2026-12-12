@@ -254,7 +254,7 @@ function DocCard({
   /* markdown：有正文就渲染。**不要**要求 local ——
      Obsidian 导入的笔记没有文件引用（正文直接存在数据里），
      以前这条判断把它们挡在门外，卡片就是空的。 */
-  if (e.kind === 'markdown' && (e.extracted?.text ?? '').trim()) {
+  if (e.kind === 'markdown') {
     return (
       <MarkdownCard
         e={e}
@@ -438,6 +438,9 @@ function MarkdownCard({
     <div className={'sheet sheet--md sheet--live' + (deep ? ' is-focus' : '')}>
       {inline ? (
         <div className="doc-body doc-body--live">
+          {!(e.extracted?.text ?? '').trim() && (
+            <p className="md-empty">空白笔记 —— 点页脚「编辑」开始写</p>
+          )}
           <div
             className="read-md md-inline"
             style={{ fontSize: 12.5 * zoom }}

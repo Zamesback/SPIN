@@ -131,6 +131,8 @@ type Props = {
     history: { q: string; a: string }[],
   ) => Promise<string>
   onCreateSticky: (x: number, y: number) => string
+  /** 新建长文笔记（markdown） */
+  onCreateNote: (x: number, y: number) => string
   onUpdateNoteText: (id: string, text: string) => void
   onUpdateDocText: (id: string, text: string) => void
   onUpdateDocHtml: (id: string, html: string) => void
@@ -242,6 +244,7 @@ export default function BoardView({
   onSetView,
   onAskEvidence,
   onCreateSticky,
+  onCreateNote,
   onUpdateNoteText,
   onUpdateDocText,
   onUpdateDocHtml,
@@ -1812,9 +1815,19 @@ export default function BoardView({
             onCreateSticky(camera.x, camera.y)
             setTool('hand')
           }}
-          data-tip="新建贴纸"
+          data-tip="新建贴纸（短信息）"
         >
           ＋贴纸
+        </button>
+        <button
+          className="tb tb-note"
+          onClick={() => {
+            onCreateNote(camera.x, camera.y)
+            setTool('hand')
+          }}
+          data-tip="新建长文笔记（markdown，可写长内容）"
+        >
+          ＋笔记
         </button>
         {(tool === 'chalk' || tool === 'mark' || tool === 'text') && (
           <>

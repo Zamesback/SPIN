@@ -7760,3 +7760,17 @@ html.is-app .topbar .topright {
   bottom: calc(-5px / var(--camz, 1)) !important;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
 }
+
+.md-empty {
+  margin: 18px;
+  padding: 14px 16px;
+  border: 1px dashed rgba(0, 0, 0, 0.18);
+  border-radius: 8px;
+  font-size: 11.5px;
+  color: rgba(60, 52, 40, 0.5);
+  text-align: center;
+}
+
+.tb-note {
+  border-color: rgba(120, 160, 200, 0.45) !important;
+}
