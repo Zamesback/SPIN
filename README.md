@@ -4,7 +4,7 @@
 
 [English](README.en.md) · 中文
 
-![Spin 黑板](docs/screens/01-board.jpg)
+![真实的 AIDC 研究板](docs/screens/01-board.jpg)
 
 > 把散落在 PDF、Word、网页、手记里的材料钉到一块黑板上，连线、标注、让 AI 读一遍，
 > 然后直接站到讲台上讲 —— 中间那段「把材料搬进 PPT」的活儿，不用再干了。
@@ -41,7 +41,7 @@
 
 ## 它长什么样
 
-**一块 AIDC 备电研究的板（示例数据，可直接导入体验）**
+**同一块板，换个角度看（示例数据，可直接导入体验）**
 
 ![AIDC 板全景](docs/screens/06-aidc-overview.jpg)
 

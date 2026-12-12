@@ -4,7 +4,7 @@
 
 [中文](README.md) · English
 
-![Spin board](docs/screens/01-board.jpg)
+![A real AIDC research board](docs/screens/01-board.jpg)
 
 > Pin PDFs, Word docs, web pages and notes onto a blackboard. Draw strings between them,
 > annotate, let AI read the whole board — then walk to the stage and present.
@@ -45,7 +45,7 @@ what you scribble in chalk — that is the argument structure.
 
 ## What it looks like
 
-**An AIDC (AI data center) power research board — sample data, importable**
+**The same board from another angle — sample data, importable**
 
 ![AIDC board overview](docs/screens/06-aidc-overview.jpg)
 
