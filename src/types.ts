@@ -203,6 +203,8 @@ export interface Board {
   noteFont?: string
   /** AI 对整块板的解读（结论向），显示在要点下面 */
   aiBoard?: { lines: string[]; at: string }
+  /** 这块板的 AI 对话（跟着板走，也会进 .spinwork 备份） */
+  chat?: { role: 'user' | 'assistant'; content: string; compacted?: boolean }[]
   camera: { x: number; y: number; z: number }
 }
 

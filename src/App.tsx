@@ -30,6 +30,7 @@ import { applyChalkFont, CHALK_FONTS, currentChalkFont } from './fonts'
 import {
   boardContext,
   cardSummary,
+  compactChat,
   chatWithActions,
   type AiAction,
 } from './ai'
@@ -253,22 +254,6 @@ export default function App() {
   }, [chalkFont])
   const [pickTrayOpen, setPickTrayOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
-  const [chatMsgs, setChatMsgs] = useState<ChatMsg[]>(() => {
-    try {
-      const raw = localStorage.getItem('spin.chat.v1')
-      const arr = raw ? (JSON.parse(raw) as ChatMsg[]) : []
-      return Array.isArray(arr) ? arr.slice(-40) : []
-    } catch {
-      return []
-    }
-  })
-  useEffect(() => {
-    try {
-      localStorage.setItem('spin.chat.v1', JSON.stringify(chatMsgs.slice(-40)))
-    } catch {
-      /* ignore */
-    }
-  }, [chatMsgs])
   const [chatBusy, setChatBusy] = useState(false)
   const [chatErr, setChatErr] = useState<string | null>(null)
   const [aiOn, setAiOnRaw] = useState(
@@ -323,6 +308,71 @@ export default function App() {
     [boards],
   )
 
+  /* 对话跟着板走：读 board.chat，写回 board.chat（因此也会进 .spinwork） */
+  const chatMsgs: ChatMsg[] = useMemo(
+    () =>
+      ((board?.chat ?? []) as ChatMsg[]).map((m) => ({
+        role: m.role,
+        content: m.content,
+      })),
+    [board?.chat],
+  )
+  const setChatMsgs = useCallback(
+    (next: ChatMsg[] | ((prev: ChatMsg[]) => ChatMsg[])) => {
+      const cur = ((board?.chat ?? []) as ChatMsg[]).slice()
+      const val = typeof next === 'function' ? next(cur) : next
+      const keep = val.slice(-200)
+      commit((b) => ({ ...b, chat: keep }))
+    },
+    [board?.chat, commit],
+  )
+
+  /** 快接近上限时，把最老的一段对话压成要点（保留最近 20 条原文） */
+  const maybeCompactChat = useCallback(async () => {
+    const all = (board?.chat ?? []) as ChatMsg[]
+    if (all.length < 60) return
+    const cut = all.length - 20
+    const old = all.slice(0, cut)
+    if (!old.length) return
+    try {
+      setToast('对话较长，正在压缩前面的内容…')
+      const digest = await compactChat(
+        old.map((m) => ({ role: m.role, content: m.content })),
+      )
+      const summaryMsg: ChatMsg = {
+        role: 'assistant',
+        content: `（以下是前面 ${old.length} 条对话的压缩摘要）\n\n${digest}`,
+      }
+      commit((b) => ({
+        ...b,
+        chat: [
+          { role: summaryMsg.role, content: summaryMsg.content, compacted: true },
+          ...(b.chat ?? []).slice(cut),
+        ],
+      }))
+      setToast('已压缩前面的对话')
+    } catch {
+      /* 压缩失败不影响正常聊天 */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board?.chat, commit])
+
+  /* 老数据迁移：以前是全局 spin.chat.v1，第一次打开时并进当前板 */
+  useEffect(() => {
+    if (!board) return
+    if ((board.chat ?? []).length) return
+    try {
+      const raw = localStorage.getItem('spin.chat.v1')
+      if (!raw) return
+      const arr = JSON.parse(raw) as ChatMsg[]
+      if (!Array.isArray(arr) || !arr.length) return
+      commit((b) => ({ ...b, chat: arr.slice(-200) }))
+      localStorage.removeItem('spin.chat.v1')
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board?.id])
   const beginHistory = useCallback(() => {
     dragSnap.current = boards.find((x) => x.id === currentIdRef.current) ?? null
   }, [boards])
@@ -2312,13 +2362,15 @@ export default function App() {
           ...m,
           { role: 'assistant', content: out.reply, actions: out.actions, done },
         ])
+        /* 聊得够长了就把前面的压成要点，给上下文腾地方 */
+        void maybeCompactChat()
       } catch (err) {
         setChatErr((err as Error).message)
       } finally {
         setChatBusy(false)
       }
     },
-    [chatMsgs, board, evMap, library, runAiActions],
+    [chatMsgs, board, evMap, library, runAiActions, maybeCompactChat],
   )
 
   /* ---------------------------- 搜索 ---------------------------- */

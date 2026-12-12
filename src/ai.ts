@@ -672,3 +672,33 @@ export async function pageToMarkdown(
   )
   return raw.replace(/^```(?:markdown|md)?/i, '').replace(/```$/, '').trim()
 }
+
+/* ============================ 对话压缩 ============================ */
+
+const COMPACT_SYSTEM = `你在压缩一段对话，为的是腾出上下文空间。
+
+要求：
+1. 用中文，输出 4-8 条无序列表（以 "- " 开头），不要别的内容
+2. 保留：用户关心的问题、已确认的结论、关键数字与出处、还没解决的缺口
+3. 丢掉：寒暄、重复、已经被推翻的中间猜想
+4. 不要写"用户问了…助手回答了…"这种流水账，直接给内容
+5. 总长度不超过 400 字`
+
+/** 把旧对话压成一段要点（用于快接近上限时） */
+export async function compactChat(
+  msgs: { role: 'user' | 'assistant'; content: string }[],
+): Promise<string> {
+  const cfg = getAiConfig()
+  if (!cfg) throw new Error('还没有配置 AI')
+  const body = msgs
+    .map((m) => `${m.role === 'user' ? '用户' : '助手'}：${m.content.slice(0, 1200)}`)
+    .join('\n\n')
+  return chat(
+    cfg,
+    [
+      { role: 'system', content: COMPACT_SYSTEM },
+      { role: 'user', content: body },
+    ],
+    40_000,
+  )
+}
