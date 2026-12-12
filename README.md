@@ -566,6 +566,27 @@ src/
 
 ---
 
+## 2026-12-12 桌面启动器失败的原因（重要）
+
+**症状**：双击桌面 `Spin.app`，浏览器打不开；`/tmp/spin-launcher.log` 里是：
+
+```
+/bin/sh: ./node_modules/.bin/vite: Operation not permitted
+```
+
+**真因**：不是路径/权限位的问题（手动跑 `./node_modules/.bin/vite` 完全正常）。
+是 macOS 的 **TCC（隐私保护）**：那个 `.app` 没有签名、也没有「访问桌面文件夹」的授权，
+于是它去执行 `~/Desktop/Project/Spin/node_modules/.bin/vite` 时被系统拒绝（EPERM）。
+
+**修法**：
+
+1. `scripts/run-spin.sh` —— 把启动逻辑抽成独立脚本（终端里也能直接跑）
+2. `Spin.app` 改成**通过 Terminal 启动**（`osascript … do script`）：
+   Terminal 早就拿到了"访问桌面"的权限，子进程继承它 → 不再被拦
+3. Info.plist 补 `NSDesktopFolderUsageDescription` 等，并用 `codesign -s -` 做**临时签名**
+
+**副作用**：双击会弹一个终端窗口 —— 这也是"关掉窗口就停止 Spin"的开关。
+
 ## 2026-12-11 全屏时框架控件退让
 
 卡片撑满（点窗口栏的绿点 / `.wb-max`）时，`.board-root` 加 `is-maxed`，
