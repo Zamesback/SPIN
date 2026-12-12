@@ -137,7 +137,7 @@ export function addHeadingAnchors(html: string): string {
 }
 
 export function markdownDocument(md: string, title: string, meta: string): string {
-  const html = marked.parse(md, { async: false }) as string
+  const html = marked.parse(md, { async: false, breaks: true }) as string
   /* 补 heading id：否则 Markdown 里的章节目录点了不跳 */
   return wrap(title, meta, addHeadingAnchors(sanitizeHtml(html)))
 }

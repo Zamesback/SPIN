@@ -529,7 +529,10 @@ function MarkdownCard({
                     setEditIdx(i)
                   }}
                   dangerouslySetInnerHTML={{
-                    __html: addHeadingAnchors(sanitizeHtml(marked.parse(c, { async: false }) as string)),
+                    /* breaks:true —— 段内单个换行也换行（像备忘录），空行才是新段落 */
+                    __html: addHeadingAnchors(
+                      sanitizeHtml(marked.parse(c, { async: false, breaks: true }) as string),
+                    ),
                   }}
                 />
               )
