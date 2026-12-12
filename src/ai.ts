@@ -351,7 +351,8 @@ export async function chatWithActions(
       ...history.slice(-8),
       { role: 'user', content: userText },
     ],
-    60_000,
+    /* 对话要带上下文、还可能触发多轮工具调用，给足时间 */
+    180_000,
   )
   const cleaned = raw.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim()
   const pick = (t: string) => {

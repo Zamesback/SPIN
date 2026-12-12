@@ -7783,3 +7783,10 @@ html.is-app .topbar .topright {
   color: rgba(233, 240, 235, 0.4);
   max-width: 230px;
 }
+
+.chat-wait-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  opacity: 0.6;
+}

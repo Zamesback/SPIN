@@ -59,6 +59,18 @@ export default function ChatPanel({
     if (el) el.scrollTop = el.scrollHeight
   }, [messages, busy])
 
+  /* 等待计时：让"没反应"变成"在等第几秒" */
+  const [waited, setWaited] = useState(0)
+  useEffect(() => {
+    if (!busy) {
+      setWaited(0)
+      return
+    }
+    const t0 = Date.now()
+    const id = window.setInterval(() => setWaited(Math.round((Date.now() - t0) / 1000)), 1000)
+    return () => window.clearInterval(id)
+  }, [busy])
+
   const send = () => {
     const t = text.trim()
     if (!t || busy) return
@@ -141,7 +153,16 @@ export default function ChatPanel({
             )}
           </div>
         ))}
-        {busy && <div className="chat-msg is-assistant is-busy">思考中…</div>}
+        {busy && (
+          <div className="chat-msg is-assistant is-busy">
+            思考中… {waited > 0 ? `${waited}s` : ''}
+            {waited >= 25 && (
+              <span className="chat-wait-hint">
+                （复杂问题/带搜索会比较慢，最多等 3 分钟）
+              </span>
+            )}
+          </div>
+        )}
         {error && <p className="chat-err">{error}</p>}
       </div>
 
