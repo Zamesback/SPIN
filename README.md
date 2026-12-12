@@ -566,6 +566,28 @@ src/
 
 ---
 
+## 2026-12-12 连线菜单点了没反应
+
+**症状**：点连线的类型菜单（含「删掉这条线」），菜单消失了但线还在。
+
+**真因**：`.board-root` 的 `onPointerDown` 会把"不在白名单里的点击"当成点空白 →
+`onSelectRel(null)`。而 `.rel-picker` 不在白名单里，于是：
+
+```
+pointerdown 落在菜单按钮上
+  → 根节点先执行 onSelectRel(null)
+  → 菜单被卸载
+  → 随后的 click 根本没有目标 → 什么都不发生
+```
+
+**修法**：把 `.rel-picker / .rel-preview / .chat / .ai-panel / .tray-pick / .menu-veil`
+加进根节点的白名单。
+
+实测：`连线数 1 → 0`，删除生效。
+
+> 排查提示：这类"点了没反应"多半是**浮层在 click 之前被卸载**，
+> 而不是 onClick 写错了。
+
 ## 2026-12-12 桌面启动器失败的原因（重要）
 
 **症状**：双击桌面 `Spin.app`，浏览器打不开；`/tmp/spin-launcher.log` 里是：

@@ -803,7 +803,10 @@ export default function BoardView({
         /* 浮层和线本身不该清掉选中 */
         if (
           t.closest(
-            '.string-hit, .rel-tools, .toolbar, .zoombar, .track-wrap, .save-track, .focus-exit, .play-bar, aside',
+            /* 注意：.rel-picker / .rel-preview / .chat 这些浮层必须在这里，
+               否则 pointerdown 会先把选中清掉 → 浮层在 click 之前就被卸载，
+               表现就是"点了菜单里的按钮没反应"。 */
+            '.string-hit, .rel-tools, .rel-picker, .rel-preview, .chat, .ai-panel, .tray-pick, .menu-veil, .toolbar, .zoombar, .track-wrap, .save-track, .focus-exit, .play-bar, aside',
           )
         )
           return
