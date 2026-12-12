@@ -477,44 +477,6 @@ function MarkdownCard({
               setAppending(true)
             }}
           >
-            {appending && (
-              <textarea
-                ref={blockRef}
-                className="md-block-edit"
-                value={draft}
-                placeholder="写点什么…"
-                autoFocus
-                spellCheck={false}
-                style={{ fontSize: 12.5 * zoom }}
-                onChange={(ev) => {
-                  setDraft(ev.target.value)
-                  const el = ev.currentTarget
-                  el.style.height = 'auto'
-                  el.style.height = Math.max(el.scrollHeight, 34) + 'px'
-                }}
-                onPointerDown={(ev) => ev.stopPropagation()}
-                onKeyDown={(ev) => {
-                  ev.stopPropagation()
-                  if (ev.key === 'Escape') {
-                    setAppending(false)
-                    setDraft('')
-                  }
-                  if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
-                    ev.preventDefault()
-                    const add = draft.trim() ? source.replace(/\s+$/, '') + '\n\n' + draft : source
-                    onSave?.(e.id, add)
-                    setAppending(false)
-                    setDraft('')
-                  }
-                }}
-                onBlur={() => {
-                  const add = draft.trim() ? source.replace(/\s+$/, '') + '\n\n' + draft : source
-                  if (draft.trim()) onSave?.(e.id, add)
-                  setAppending(false)
-                  setDraft('')
-                }}
-              />
-            )}
             {chunks.map((c, i) => {
               if (editIdx === i) {
                 return (
@@ -555,6 +517,14 @@ function MarkdownCard({
                   onClick={(ev) => {
                     if (handleAnchorClick(ev)) return
                     if (!deep) return
+                    /* 先把"末尾新段"落盘，否则它会一直占着焦点，
+                       再点别的段落就进不去编辑 */
+                    if (appending) {
+                      if (draft.trim()) {
+                        onSave?.(e.id, source.replace(/\s+$/, '') + '\n\n' + draft)
+                      }
+                      setAppending(false)
+                    }
                     setDraft(c)
                     setEditIdx(i)
                   }}
@@ -571,12 +541,60 @@ function MarkdownCard({
                     onPointerDown={(ev) => {
                       if (deep) ev.stopPropagation()
                     }}
-                    onClick={() => deep && setEditIdx(i)}
+                    onClick={() => {
+                      if (!deep) return
+                      if (appending) {
+                        if (draft.trim()) {
+                          onSave?.(e.id, source.replace(/\s+$/, '') + '\n\n' + draft)
+                        }
+                        setAppending(false)
+                      }
+                      setDraft(c)
+                      setEditIdx(i)
+                    }}
                     title={deep ? '点这里插入一段' : undefined}
                   />
                 )
               }
             })}
+            {appending && (
+              <textarea
+                ref={blockRef}
+                className="md-block-edit"
+                value={draft}
+                placeholder="写点什么…"
+                autoFocus
+                spellCheck={false}
+                style={{ fontSize: 12.5 * zoom }}
+                onChange={(ev) => {
+                  setDraft(ev.target.value)
+                  const el = ev.currentTarget
+                  el.style.height = 'auto'
+                  el.style.height = Math.max(el.scrollHeight, 34) + 'px'
+                }}
+                onPointerDown={(ev) => ev.stopPropagation()}
+                onKeyDown={(ev) => {
+                  ev.stopPropagation()
+                  if (ev.key === 'Escape') {
+                    setAppending(false)
+                    setDraft('')
+                  }
+                  if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
+                    ev.preventDefault()
+                    const add = draft.trim() ? source.replace(/\s+$/, '') + '\n\n' + draft : source
+                    onSave?.(e.id, add)
+                    setAppending(false)
+                    setDraft('')
+                  }
+                }}
+                onBlur={() => {
+                  const add = draft.trim() ? source.replace(/\s+$/, '') + '\n\n' + draft : source
+                  if (draft.trim()) onSave?.(e.id, add)
+                  setAppending(false)
+                  setDraft('')
+                }}
+              />
+            )}
           </div>
         </div>
       ) : (
