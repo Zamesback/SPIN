@@ -30,6 +30,8 @@ export default function ChalkTextLayer({
   onStartEdit,
   onCommit,
   onCancel,
+  // 现在 Esc 也是"提交并退出"，onCancel 仅保留接口兼容
+
   onMove,
   onStyle,
   interactive,
@@ -47,14 +49,26 @@ export default function ChalkTextLayer({
   } | null>(null)
   const ref = useRef<HTMLTextAreaElement | null>(null)
 
+  void onCancel
   const editing = items.find((t) => t.id === editingId) ?? null
 
   useEffect(() => {
     if (!editing) return
     setDraft(editing.text)
-    const id = window.setTimeout(() => ref.current?.focus(), 20)
+    const id = window.setTimeout(() => {
+      ref.current?.focus()
+      autoGrow()
+    }, 20)
     return () => window.clearTimeout(id)
   }, [editing])
+
+  /** 输入框随内容长高，像 OneNote 那样撑开 */
+  const autoGrow = () => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 'px'
+  }
 
   return (
     <div className="chalk-text-layer">
@@ -73,14 +87,21 @@ export default function ChalkTextLayer({
             }}
             value={draft}
             spellCheck={false}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              autoGrow()
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              /* 像 OneNote 的文本框：
+                 Enter = 换行（默认行为，不拦）
+                 Cmd/Ctrl + Enter = 结束编辑
+                 Esc = 结束编辑（保留已输入内容） */
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault()
                 onCommit(t.id, draft)
               } else if (e.key === 'Escape') {
                 e.preventDefault()
-                onCancel(t.id)
+                onCommit(t.id, draft)
               }
             }}
             onBlur={() => onCommit(t.id, draft)}

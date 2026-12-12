@@ -7670,3 +7670,16 @@ html.is-app .topbar .topright {
   pointer-events: none;
   transition: opacity 160ms ease;
 }
+
+/* 粉笔文本框：多行、随内容长高（OneNote 手感） */
+.chalk-text {
+  white-space: pre-wrap;
+}
+
+.chalk-input {
+  white-space: pre-wrap;
+  overflow: hidden;
+  resize: none;
+  min-width: 120px;
+  line-height: 1.35;
+}
