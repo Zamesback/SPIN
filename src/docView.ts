@@ -75,16 +75,71 @@ export function sanitizeHtml(html: string): string {
   return tpl.innerHTML
 }
 
+/**
+ * iframe 里的锚点必须自己接管。
+ * 默认行为会跳到 **外层页面**（srcdoc 继承父页面的 base URL），
+ * 结果是卡片里一动不动、地址栏多了个 #。
+ */
+const ANCHOR_SCRIPT = `<script>
+document.addEventListener('click', function (e) {
+  var a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+  if (!a) return;
+  e.preventDefault();
+  var id = '';
+  try { id = decodeURIComponent(a.getAttribute('href').slice(1)); } catch (_) { id = a.getAttribute('href').slice(1); }
+  if (!id) return;
+  var t = document.getElementById(id) || document.querySelector('[name="' + id.replace(/"/g, '') + '"]');
+  if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+</script>`
+
 function wrap(title: string, meta: string, body: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(
     /[<&]/g,
     (c) => (c === '<' ? '&lt;' : '&amp;'),
-  )}</title><style>${DOC_CSS}</style></head><body><div class="wrap"><div class="doc-meta">${meta}</div>${body}</div></body></html>`
+  )}</title><style>${DOC_CSS}</style></head><body><div class="wrap"><div class="doc-meta">${meta}</div>${body}</div>${ANCHOR_SCRIPT}</body></html>`
+}
+
+/**
+ * 给标题补 id、把锚点里的百分号编码还原。
+ *
+ * marked 从 v5 起不再自动生成 heading id，所以 Markdown 里写的
+ * `[第一章](#第一章)` 点了完全没反应。这里补上，
+ * 同时把 `#%E7%AC%AC%E4%B8%80%E7%AB%A0` 这种编码还原成中文 id。
+ */
+export function addHeadingAnchors(html: string): string {
+  if (typeof document === 'undefined') return html
+  const box = document.createElement('div')
+  box.innerHTML = html
+  const used = new Set<string>()
+  for (const h of Array.from(box.querySelectorAll('h1,h2,h3,h4,h5,h6'))) {
+    const base = (h.textContent ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^\w\u4e00-\u9fa5-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+    if (!base) continue
+    let id = base
+    let i = 2
+    while (used.has(id)) id = `${base}-${i++}`
+    used.add(id)
+    ;(h as HTMLElement).id = id
+  }
+  for (const a of Array.from(box.querySelectorAll('a[href^="#"]'))) {
+    const raw = (a.getAttribute('href') ?? '').slice(1)
+    try {
+      a.setAttribute('href', '#' + decodeURIComponent(raw))
+    } catch {
+      /* 保留原样 */
+    }
+  }
+  return box.innerHTML
 }
 
 export function markdownDocument(md: string, title: string, meta: string): string {
   const html = marked.parse(md, { async: false }) as string
-  return wrap(title, meta, sanitizeHtml(html))
+  /* 补 heading id：否则 Markdown 里的章节目录点了不跳 */
+  return wrap(title, meta, addHeadingAnchors(sanitizeHtml(html)))
 }
 
 export async function docxDocument(

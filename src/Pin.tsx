@@ -14,7 +14,7 @@ import { hashOfRef } from './assets'
 import { useAssetText, useObjectUrl } from './useAsset'
 import { marked } from 'marked'
 import { safeName, saveBlob } from './exportDoc'
-import { markdownDocument, sanitizeHtml } from './docView'
+import { addHeadingAnchors, markdownDocument, sanitizeHtml } from './docView'
 import LiveFrame from './LiveFrame'
 import PdfView from './PdfView'
 import DocxView from './DocxView'
@@ -350,6 +350,23 @@ function DocCard({
   )
 }
 
+
+/** 点锚点：在当前卡片里滚过去（不要跳顶层窗口） */
+function handleAnchorClick(ev: React.MouseEvent<HTMLDivElement>) {
+  const a = (ev.target as HTMLElement).closest('a')
+  const href = a?.getAttribute('href') ?? ''
+  if (!href.startsWith('#')) return
+  ev.preventDefault()
+  ev.stopPropagation()
+  const id = href.slice(1)
+  if (!id) return
+  const host = ev.currentTarget
+  const target =
+    host.querySelector(`[id="${CSS.escape(id)}"]`) ??
+    host.querySelector(`[name="${CSS.escape(id)}"]`)
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 function MarkdownCard({
   e,
   deep,
@@ -368,7 +385,7 @@ function MarkdownCard({
   const previewHtml = useMemo(
     () =>
       editing
-        ? sanitizeHtml(marked.parse(draft, { async: false }) as string)
+        ? addHeadingAnchors(sanitizeHtml(marked.parse(draft, { async: false }) as string))
         : '',
     [editing, draft],
   )
@@ -378,10 +395,12 @@ function MarkdownCard({
   const html = useMemo(
     () =>
       inline
-        ? (marked.parse(
-            (e.extracted?.text ?? '').replace(/^---\n[\s\S]*?\n---\n?/, ''),
-            { async: false },
-          ) as string)
+        ? addHeadingAnchors(
+            marked.parse(
+              (e.extracted?.text ?? '').replace(/^---\n[\s\S]*?\n---\n?/, ''),
+              { async: false },
+            ) as string,
+          )
         : '',
     [inline, e.extracted?.text],
   )
@@ -427,6 +446,7 @@ function MarkdownCard({
           />
           <div
             className="read-md mde-preview"
+            onClick={handleAnchorClick}
             dangerouslySetInnerHTML={{ __html: previewHtml }}
           />
         </div>
@@ -444,6 +464,7 @@ function MarkdownCard({
           <div
             className="read-md md-inline"
             style={{ fontSize: 12.5 * zoom }}
+            onClick={handleAnchorClick}
             dangerouslySetInnerHTML={{ __html: html }}
           />
         </div>
