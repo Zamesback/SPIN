@@ -1,3 +1,38 @@
+# 2026-12-23 桌面图标点了显示"运行中"，但没打开
+
+**真因**：从桌面图标（Terminal）启动时，**PATH 里没有 node**。
+
+- DSH 的 node 装在 `~/.local/node24/bin`，只被 DSH 的进程注入进 PATH，**没写进 shell 配置**
+- 干净环境的 Terminal 里实测：
+  ```
+  node: node not found
+  pnpm: pnpm not found
+  ```
+- `node ./node_modules/...` 直接报 command not found → vite 没起来
+- 而旧脚本的 `for` 循环等 20 秒后**不管成功与否都打印「Spin 运行中」** →
+  这就是"进程框写着运行中，但没打开"
+
+**修法**（`scripts/run-spin.sh`）：
+
+| 改动 | 说明 |
+|---|---|
+| 自己找 node | `command -v node`，再依次试 `~/.local/node24/bin/node`、`/usr/local/bin/node`、`/opt/homebrew/bin/node` |
+| 找不到就**明确报错** | 不再静默 |
+| 只用「就绪」后才打印运行中 | 30 秒内没起来 / vite 提前退出 → 打印 ❌ 并退出 |
+| 输出同时写日志 | `/tmp/spin-launch.log`，方便排查 |
+| `open` 失败也给地址 | 让用户手动打开 |
+
+实测（干净环境）：
+```
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+node → /Users/zames/.local/node24/bin/node (v24.24.0)
+VITE ready in 106 ms
+就绪 → http://localhost:5183
+HTTP 200
+```
+
+---
+
 # 2026-12-13 笔记里的 Markdown：开 breaks，单换行才换行
 
 **问题**：笔记里写的多行文字，渲染后被合成了同一行。
